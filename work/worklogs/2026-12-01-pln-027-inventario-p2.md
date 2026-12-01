@@ -110,6 +110,7 @@ Recomendação do inventário, para a R2: o snapshot fica de fora. No lugar sobe
 - `.claude/skills/meeting-runner/scripts/tests/test_tally_v2.py` — **como está.** Não nomeia dono, casa, caminho de máquina, branch playground nem plano deste workspace.
 - `.claude/skills/meeting-runner/scripts/tests/test_wait_round.py` — **como está.** Não nomeia dono, casa, caminho de máquina, branch playground nem plano deste workspace.
 - `.claude/skills/meeting-runner/scripts/wait_round.py` — **generalizado.** A docstring deixa de citar plano. O comportamento fica.
+
 ### plan-runner
 
 - `.claude/skills/plan-runner/SKILL.md` — **generalizado.** Anderson vira {{workspace.owner}}. Brza-studio vira {{code.name}}. Brza-workspace vira {{workspace.name}}. ~/Projects sai. Playground vira {{workspace.branch}}. A citação de plano deste workspace sai. A palavra workstream fica.
@@ -151,6 +152,7 @@ Recomendação do inventário, para a R2: o snapshot fica de fora. No lugar sobe
 - `.claude/skills/plan-runner/scripts/tests/test_plan_state.py` — **generalizado.** Anderson vira um dono genérico. Brza-workspace sai do texto. A citação de plano deste workspace sai.
 - `.claude/skills/plan-runner/scripts/tests/test_round_log.py` — **generalizado.** O checkout deixa de ser .worktrees/playground. A citação de plano deste workspace sai.
 - `.claude/skills/plan-runner/scripts/tests/test_step_request.py` — **generalizado.** Brza-studio deixa de ser nome fixo. Brza-workspace sai do texto. O checkout deixa de ser .worktrees/playground. A citação de plano deste workspace sai.
+
 ### screen-artboards
 
 - `.claude/skills/screen-artboards/SKILL.md` — **generalizado.** Anderson vira {{workspace.owner}}. O pacote deixa de se chamar brza-studio: a norma traz neutral e example, e o pacote do código sai do extract. A citação de plano sai.
@@ -175,6 +177,7 @@ Recomendação do inventário, para a R2: o snapshot fica de fora. No lugar sobe
 - `.claude/skills/screen-artboards/scripts/tests/test_artboard.py` — **generalizado.** A asserção deixa de exigir o id brza-studio e passa a exigir o campo live_chat_tokens, ou o pacote de exemplo.
 - `.claude/skills/screen-artboards/scripts/tests/test_tokens.py` — **generalizado.** A asserção deixa de exigir o id brza-studio.
 - `.claude/skills/screen-artboards/scripts/tokens.py` — **generalizado.** BRZA_SOURCES com ~/Projects/brza-studio sai. O extract usa --src ou code.path do manifesto, e o ramo que só existe para o id brza-studio sai. Os nomes extras deste CSS passam a vir do pacote, não de constante com o nome do produto.
+
 ### skillkit e testes do kit
 
 - `.claude/scripts/README.md` — **generalizado.** A prosa deixa de dizer playground e deixa de citar plano. O contrato do kit fica.

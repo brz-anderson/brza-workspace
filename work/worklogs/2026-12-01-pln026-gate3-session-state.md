@@ -28,7 +28,7 @@ No `close()` e no turno órfão, `_scrub_persona` rodava antes de `_refuse_remai
 | `e2cbabe0c223b2d66d4f26b458228222c893bb89` | o `close()` da CLI volta ao `finally` |
 | `b6ae277a8e1594b528daf47130d9a445abac3e0c` | a ponta da rodada 2. A recusa apaga o arquivo e o chat guarda só a sessão ativa |
 
-Autor e committer dos três: Bob The Builder `<bob@brza.dev>`. O `open` e o `send` da master ficam. A recusa do que sobra no home fica. O `session-state` sem credencial não recusa. O que o próprio turno grava com a chave continua sendo apagado no fim, e o turno vale.
+Autor e committer de `9a7507d`, `0e3deb7`, `38bfec4`, `e2cbabe` e `b6ae277`: Bob The Builder `<bob@brza.dev>`. O `open` e o `send` da master ficam. A recusa do que sobra no home fica. O `session-state` sem credencial não recusa. O que o próprio turno grava com a chave continua sendo apagado no fim, e o turno vale.
 
 ## Comandos
 

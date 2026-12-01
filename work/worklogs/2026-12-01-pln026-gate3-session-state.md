@@ -27,8 +27,9 @@ No `close()` e no turno órfão, `_scrub_persona` rodava antes de `_refuse_remai
 | `38bfec4bdb833af221362cc4dcf46e38379ccb43` | a recusa na CLI sai numa linha, sem traceback |
 | `e2cbabe0c223b2d66d4f26b458228222c893bb89` | o `close()` da CLI volta ao `finally` |
 | `b6ae277a8e1594b528daf47130d9a445abac3e0c` | a ponta da rodada 2. A recusa apaga o arquivo e o chat guarda só a sessão ativa |
+| `ef43b2171bbcc8cd29d88ff8bfb348f460ae4f12` | a ponta da rodada 3. O home guarda só a lista e o store órfão expira |
 
-Autor e committer de `9a7507d`, `0e3deb7`, `38bfec4`, `e2cbabe` e `b6ae277`: Bob The Builder `<bob@brza.dev>`. O `open` e o `send` da master ficam. A recusa do que sobra no home fica. O `session-state` sem credencial não recusa. O que o próprio turno grava com a chave continua sendo apagado no fim, e o turno vale.
+Autor e committer de `9a7507d`, `0e3deb7`, `38bfec4`, `e2cbabe`, `b6ae277` e `ef43b21`: Bob The Builder `<bob@brza.dev>`. O `open` e o `send` da master ficam. A recusa do que sobra no home fica. O `session-state` sem credencial não recusa. O que o próprio turno grava com a chave continua sendo apagado no fim, e o turno vale.
 
 ## Comandos
 
@@ -185,6 +186,98 @@ Não abri issue.
 
 Fica com o Anderson: a emenda do gate 2 e do G4 sobre o `chats/`; o G5; o MAN-001 nas mensagens de `d9de6ee` e `0f391f4`. O histórico não foi reescrito.
 
+## Rodada 3
+
+Partiu de `b6ae277a8e1594b528daf47130d9a445abac3e0c`. A ponta nova é `ef43b2171bbcc8cd29d88ff8bfb348f460ae4f12`. Autor e committer: Bob The Builder `<bob@brza.dev>`. Sem `--force` e sem merge. A `master` do workflow continua `dc81199155ba96fcb015b2e9841cba85c34cd969`.
+
+A `b6ae277` foi recusada porque `.cursor/projects/<slug>/agent-transcripts/<session_id>/*.jsonl`, com os `subagents/`, ficava depois do `close --final`, acumulava entre sessões e permanecia nas órfãs.
+
+### Triagem
+
+| Severidade | O que entrou | Partida | Ponta |
+| :--------- | :----------- | :------ | :---- |
+| Alta | allowlist do home: `persona.json`, symlinks de cache e o diretório da sessão ativa em `.config/cursor/chats` e em `.cursor/projects/*/agent-transcripts`. Depois do `--final`, só o `persona.json`. O scan recusa arquivo fora da lista | `b6ae277` | `ef43b21` |
+| Média | no `open`, store de persona órfã sem lock ativo sai. Sem lock, o mtime decide, com 24 h e `BRZA_CLOUD_ORPHAN_TTL` | `b6ae277` | `ef43b21` |
+| Baixa | permissão no caminho de erro, aviso de uma linha no transcript com a chave, e as causas do `close` numa linha só, unidas por `; ` | `b6ae277` | `ef43b21` |
+
+### Mutações
+
+Cada troca foi uma linha, o teste rodou, e o arquivo voltou ao original antes da próxima. `git diff` ficou limpo. As três pedidas morreram. O controle do caminho de sucesso ficou vivo, e a troca do lock também morreu.
+
+| Mutação | Resultado | O que o teste mostrou |
+| :------ | :-------- | :-------------------- |
+| some o `_tighten(home)` do `finally` do `Popen`, antes de `elapsed_ms` | morreu | `test_a_failed_turn_still_leaves_modes_0700_and_0600`: `AssertionError: 420 != 384` |
+| a mesma retirada, no teste do caminho de sucesso | viva | `test_turn_leaves_directories_0700_and_files_0600` OK |
+| `_retain_home` retorna logo depois da docstring | morreu | `test_transcript_nonce_is_absent_after_final_close_and_a_new_open`: `CloudTurnError` com `fora da lista`, `errors=1` |
+| `_store_is_fresh` devolve `True` | morreu | `test_orphan_store_without_a_lock_expires_by_mtime`: `AssertionError: True is not false` |
+| a mesma troca, com lock ativo | viva | `test_orphan_store_with_a_lock_survives_a_stale_mtime` OK |
+| `_lock_is_held` devolve `False` | morreu | `test_orphan_store_with_a_lock_survives_a_stale_mtime`: `AssertionError: False is not true` |
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.cli.test_cloud_runtime tests.cli.test_agent_runtime
+```
+
+70 testes, OK, cerca de 1,9 s. `test_cloud_runtime` tem 60 e `test_agent_runtime` tem 10. Os sete novos são o nonce no transcript depois do `--final` e de um `open` novo, o store desconhecido que faz o scan recusar, o TTL pelo mtime, o lock que conserva o store velho, a permissão no turno que falha, o aviso do transcript e as causas do `close` numa linha.
+
+### Prova do identificador
+
+Dois turnos pela CLI, modelo `grok-4.7-low`, modo `ask`. O identificador foi gerado no processo e não entra neste registro. O prompt do segundo turno não o continha. `CURSOR_API_KEY` só no filho, vindo de `BRZA_CURSOR_API_KEY`. Sem `--api-key` e sem `env.sh`.
+
+| campo | valor |
+| :---- | :---- |
+| session_id | `76d1e269-2966-44ef-8ac4-1f0dcbfdcc55` |
+| rc open / send / close | 0 / 0 / 0 |
+| o identificador bateu | sim |
+| leak_count | 0 |
+| ocorrências no `persona.json` | 0 |
+| ocorrências no resto do home | 0 |
+| ocorrências por diretório | `.=0` |
+| arquivos depois de `close --final` | `persona.json` |
+| ocorrências no home do pai, fora da persona | 0 |
+| ocorrências no workspace | 0 |
+| permissão depois de cada turno e do `--final` | diretórios `0700`, arquivos `0600`, 0 divergências |
+| pai com `CURSOR_API_KEY` | ausente |
+| filho com `CURSOR_API_KEY` e sem `BRZA_CURSOR_API_KEY` | sim, nos dois turnos |
+| argv do filho com a chave | 0 |
+| hash do filho igual ao da chave do pai | sim |
+| `/tmp/brza-proof-r3` | apagado depois do registro |
+
+### Paridade, gitleaks, notes-checker e o studio
+
+Paridade de novo contra a master `dc81199155ba96fcb015b2e9841cba85c34cd969`, ids de `FAIL`, `ERROR` e `skipped` de `tests/cli` e `tests/hooks`. Diferença vazia. O checkout da master conferido foi `/tmp/wf-master`.
+
+| Conjunto | Branch | Master |
+| :------- | -----: | -----: |
+| falha | 35 | 35 |
+| erro | 50 | 50 |
+| skip | 16 | 16 |
+
+`test_cloud_runtime` na branch: 0 falhas. Os timeouts dos dois lados continuam `test_brza_doctor`, `test_brza_note`, `test_brza_scripts` e `test_brza_sync`.
+
+`gitleaks detect --source . --log-opts='origin/master..HEAD' --redact --no-banner`: nenhum vazamento, saída 0. O relatório contou 7 commits; `git rev-list --count origin/master..HEAD` deu 8.
+
+```bash
+python3 tests/notes-checker/run.py
+```
+
+Saída 0. `26 casos` e `15 casos de feedback`, todos passaram.
+
+```bash
+python3 .claude/skills/notes-checker/scripts/check_notes.py
+```
+
+No worktree da `builder/bob-the-builder`: 0 erros e 3 avisos `review-without-number`, os mesmos de antes.
+
+```bash
+git grep -n -e cloud_runtime -e keep_home
+```
+
+No `brza-studio`, a busca não devolveu linha.
+
+### Fora deste PR
+
+Não abri issue. Continuam como follow-up a meeting-runner, que precisa capturar a recusa, e o `_safe_name`, que junta "Ana Paula" e "Ana-Paula" no mesmo home.
+
 ## Compatibilidade
 
 O `brza-studio` não referencia `cloud_runtime`, `keep_home` nem `brza-workflow`. A meeting-runner, em `scripts/tests/test_cloud_transport.py`, com `BRZA_WORKFLOW_DIR` nesta branch: 18 testes, 1 falha. A mesma falha contra a master `dc81199`: a ata não traz o SHA porque `packages/client/bin/cloud_runtime.py` já existe em `origin/master`, e `workflow_sha` devolve vazio. Os outros 17 passam nos dois. A captura da recusa na meeting-runner ficou fora deste PR.
@@ -193,10 +286,20 @@ O `brza-studio` não referencia `cloud_runtime`, `keep_home` nem `brza-workflow`
 
 - **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `b6ae277a8e1594b528daf47130d9a445abac3e0c`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) ficou aberto, sem merge.
 - **O risco:** quem mergear leva a recusa quando o estado da CLI no home da persona contém a chave, o store só da sessão ativa, e o `close --final` apagando `.config/cursor/chats`.
-- **Estado:** ativo no `origin`, ponta `b6ae277a8e1594b528daf47130d9a445abac3e0c`.
+- **Estado:** foi a ponta da rodada 2. A rodada 3 move a ponta.
 - **Como desfazer:** `git revert` de `b6ae277a8e1594b528daf47130d9a445abac3e0c`, `e2cbabe0c223b2d66d4f26b458228222c893bb89`, `38bfec4bdb833af221362cc4dcf46e38379ccb43`, `0e3deb721a33f0fff81e82bbd93d62ef8409a439` e `git revert -m 1` de `9a7507dff2bf19e6166d92d2924bda3186fc24cb`, com push normal. Sem `--force` e sem push na `master`.
 
 - **O quê e onde:** a prova usou a CLI em `/tmp/cursor-cli/dist-package/cursor-agent` e homes em `/tmp/brza-proof` e `/tmp/brza-plant`. Nada foi instalado no home do usuário. A sentinela plantada não é a chave.
 - **O risco:** diretório temporário com o store do chat de prova, sem a chave na varredura.
 - **Estado:** temporário, fora do git.
 - **Como desfazer:** apagar `/tmp/brza-proof`, `/tmp/brza-plant` e `/tmp/brza-chats-backup`. O backup foi apagado nesta rodada. O home da prova do identificador, em `/tmp/brza-proof-r2`, também foi apagado depois do registro.
+
+- **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `ef43b2171bbcc8cd29d88ff8bfb348f460ae4f12`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) fica aberto, sem merge.
+- **O risco:** quem mergear leva a lista do home. Entre turnos ficam o `persona.json`, os symlinks de cache e o diretório da sessão ativa. O `close --final` deixa só o `persona.json`. Store de persona órfã sem lock sai pelo TTL de 24 h.
+- **Estado:** ativo no `origin`, ponta `ef43b2171bbcc8cd29d88ff8bfb348f460ae4f12`.
+- **Como desfazer:** `git revert` de `ef43b2171bbcc8cd29d88ff8bfb348f460ae4f12`, com push normal. Sem `--force` e sem push na `master`.
+
+- **O quê e onde:** a prova da rodada 3 usou a CLI em `/tmp/cursor-cli/dist-package/cursor-agent` e o home em `/tmp/brza-proof-r3`. Nada foi instalado no home do usuário.
+- **O risco:** o identificador passou pelo transcript da sessão e saiu no `close --final`. A varredura da chave deu 0.
+- **Estado:** o diretório foi apagado depois do registro.
+- **Como desfazer:** apagar `/tmp/brza-proof-r3`, se ainda existir.

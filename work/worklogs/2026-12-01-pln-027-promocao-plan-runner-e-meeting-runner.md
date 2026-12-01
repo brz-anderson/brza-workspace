@@ -25,6 +25,6 @@ Investigação e o plano, sem implementação no `brza-workflow` nem no `brza-st
 
 ## O que ficou aberto
 
-As questões estão no [PLN-027: O plan-runner coordenado e a meeting-runner entram na norma sem o que é só deste workspace](../../plans/PLN-027-plan-runner-e-meeting-runner-na-norma/PLN-027-plan.md), na R1, sem resposta. O próximo passo é essa resposta. Nenhum PR foi aberto.
+Nesta sessão a R1 ficou sem resposta. A resposta e o inventário do P2 estão no [PLN-027: O plan-runner coordenado, a meeting-runner e a screen-artboards entram na norma sem o que é só deste workspace](../../plans/PLN-027-plan-runner-e-meeting-runner-na-norma/PLN-027-plan.md) e no [O P2 do PLN-027 inventaria o que sobe das três skills e do skillkit](2026-12-01-pln-027-inventario-p2.md). Nenhum PR foi aberto.
 
 O número `PLN-027` não foi reservado no `.brza/index.jsonl` da `master`: `brza note plan-open` escreveria nela, e esta sessão não mexe na `master`.

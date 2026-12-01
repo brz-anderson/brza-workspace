@@ -441,6 +441,8 @@ Repo: `brza-workflow`, PR próprio. Risco ao Studio: nenhum. Desfazer: reverter 
   [A reunião smoke final do PLN-026 não conta para a promoção](../../work/worklogs/2026-11-14-pln026-reuniao-smoke-final-coordenacao.md)
 - 2026-12-01 — o merge da pr-b com a pr-a rebasada, a paridade com a master e o fechamento das threads dos PRs 2 e 3.
   [O conflito da pr-b fecha no merge com a pr-a rebasada](../../work/worklogs/2026-12-01-pln026-pr-b-conflito.md)
+- 2026-12-01 — o estado da CLI é lido pelo conteúdo antes da limpeza, a prova com a CLI real e o PR 5.
+  [O session-state com a chave recusa o turno](../../work/worklogs/2026-12-01-pln026-gate3-session-state.md)
 
 ## Revisões
 

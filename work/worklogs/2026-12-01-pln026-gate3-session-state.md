@@ -24,7 +24,8 @@ No `close()` e no turno órfão, `_scrub_persona` rodava antes de `_refuse_remai
 | :-- | :------ |
 | `9a7507dff2bf19e6166d92d2924bda3186fc24cb` | merge. Pais `0f391f49c80155669996c7de627863ca913bfd25` e `dc81199155ba96fcb015b2e9841cba85c34cd969` |
 | `0e3deb721a33f0fff81e82bbd93d62ef8409a439` | a leitura do estado da CLI pelo conteúdo |
-| `38bfec4bdb833af221362cc4dcf46e38379ccb43` | a ponta. A recusa na CLI sai numa linha, sem traceback |
+| `38bfec4bdb833af221362cc4dcf46e38379ccb43` | a recusa na CLI sai numa linha, sem traceback |
+| `e2cbabe0c223b2d66d4f26b458228222c893bb89` | a ponta. O `close()` da CLI volta ao `finally` |
 
 Autor e committer dos três: Bob The Builder `<bob@brza.dev>`. O `open` e o `send` da master ficam. A recusa do que sobra no home fica. O `session-state` sem credencial não recusa. O que o próprio turno grava com a chave continua sendo apagado no fim, e o turno vale.
 
@@ -89,16 +90,18 @@ O store `.config/cursor/chats` permanece com `keep_home`. A varredura dele tem 0
 
 `session-state` plantado com sentinela, depois do `38bfec4`: rc 1, uma linha `cloud: sobrou chat, auth.json ou arquivo com a chave no home da persona. O turno foi recusado.`, sem traceback, e o marcador do filho não foi criado.
 
+O `38bfec4` tirava o `close()` do `finally`. Uma exceção que não fosse a recusa esperada pulava a limpeza. O `e2cbabe0c223b2d66d4f26b458228222c893bb89` devolve o `close()` ao `finally`. A recusa esperada continua uma linha. Um teste novo planta `auth.json` com a sentinela, faz o turno estourar com `BaseException` e confere que o arquivo saiu. `tests.cli.test_cloud_runtime` e `tests.cli.test_agent_runtime`: 55 testes, OK. `gitleaks` em `origin/master..HEAD`: nenhum vazamento, saída 0.
+
 ## Compatibilidade
 
 O `brza-studio` não referencia `cloud_runtime` nem `brza-workflow`. A meeting-runner, em `scripts/tests/test_cloud_transport.py`, com `BRZA_WORKFLOW_DIR` nesta branch: 18 testes, 1 falha. A mesma falha contra a master `dc81199`: a ata não traz o SHA porque `packages/client/bin/cloud_runtime.py` já existe em `origin/master`, e `workflow_sha` devolve vazio. Os outros 17 passam nos dois.
 
 ## Fora do workspace
 
-- **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `38bfec4bdb833af221362cc4dcf46e38379ccb43`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) ficou aberto, sem merge.
+- **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `e2cbabe0c223b2d66d4f26b458228222c893bb89`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) ficou aberto, sem merge.
 - **O risco:** quem mergear leva a recusa quando o estado da CLI no home da persona contém a chave, e a mensagem da CLI numa linha.
 - **Estado:** ativo no `origin`.
-- **Como desfazer:** `git revert` de `38bfec4bdb833af221362cc4dcf46e38379ccb43`, `0e3deb721a33f0fff81e82bbd93d62ef8409a439` e `git revert -m 1` de `9a7507dff2bf19e6166d92d2924bda3186fc24cb`, com push normal. Sem `--force` e sem push na `master`.
+- **Como desfazer:** `git revert` de `e2cbabe0c223b2d66d4f26b458228222c893bb89`, `38bfec4bdb833af221362cc4dcf46e38379ccb43`, `0e3deb721a33f0fff81e82bbd93d62ef8409a439` e `git revert -m 1` de `9a7507dff2bf19e6166d92d2924bda3186fc24cb`, com push normal. Sem `--force` e sem push na `master`.
 
 - **O quê e onde:** a prova usou a CLI em `/tmp/cursor-cli/dist-package/cursor-agent` e homes em `/tmp/brza-proof` e `/tmp/brza-plant`. Nada foi instalado no home do usuário. A sentinela plantada não é a chave.
 - **O risco:** diretório temporário com o store do chat de prova, sem a chave na varredura.

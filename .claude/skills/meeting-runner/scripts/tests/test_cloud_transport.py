@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -60,10 +61,12 @@ else:
     result = "pronto"
     duration = 40
 chat_dir = home / ".config" / "cursor" / "chats" / "bucket" / session
-chat_dir.mkdir(parents=True, exist_ok=True)
-marker = chat_dir / "agent.json"
-if not marker.exists():
-    marker.write_text("agent")
+if "--resume" not in argv:
+    chat_dir.mkdir(parents=True, exist_ok=True)
+if chat_dir.is_dir():
+    marker = chat_dir / "agent.json"
+    if not marker.exists():
+        marker.write_text("agent")
 is_error = bool(applies and behavior == "error")
 print(json.dumps({
     "type": "result",
@@ -485,6 +488,38 @@ class CloudTransportTest(unittest.TestCase):
         self.assertIn("Arquiteto", stderr)
         self.assertIn("session_id", stderr)
         self.assertEqual(len(self.calls()), 2)
+
+    def test_a_store_removed_between_rounds_refuses_on_one_line(self):
+        saved = {name: sys.modules.get(name) for name in ("agent_runtime", "brza_runtime", "cloud_runtime")}
+        err = io.StringIO()
+        runtime = None
+        try:
+            module = cloud_transport.load_cloud_runtime(WORKFLOW)
+            runtime = module.CloudRuntime(
+                env=self.env(), log_path=str(self.log), timeout_s=5, keep_home=True)
+            with contextlib.redirect_stderr(err):
+                rc = cloud_transport.run_round(
+                    self.reuniao, self.reuniao["personas"], str(self.tmp), 1,
+                    env=self.env(), log_path=str(self.log), timeout_s=5,
+                    out=lambda _line: None, runtime=runtime)
+            self.assertEqual(rc, 0, err.getvalue())
+            self.assertEqual(len(self.calls()), 4)
+            home = self.tmp / "home" / ".local" / "share" / "brza" / "cloud-runtime" / "Arquiteto"
+            meta_path = home / "persona.json"
+            session_id = json.loads(meta_path.read_text(encoding="utf-8"))["session_id"]
+            shutil.rmtree(home / ".config" / "cursor" / "chats")
+            with self.assertRaises(module.CloudTurnError) as caught:
+                runtime.send(session_id, "rodada seguinte")
+            message = str(caught.exception)
+            self.assertNotIn("\n", message)
+            self.assertIn("a sessão expirou ou foi fechada", message)
+            self.assertEqual(len(self.calls()), 4)
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            self.assertNotIn("session_id", meta)
+        finally:
+            if runtime is not None:
+                runtime.close()
+            self._restore_modules(saved)
 
     def _git(self, repo, *args):
         subprocess.run(

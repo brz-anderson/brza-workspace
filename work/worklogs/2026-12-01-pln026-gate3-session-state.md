@@ -477,6 +477,8 @@ git grep -n -e cloud_runtime -e keep_home
 
 No `brza-studio`, contra a `master`, a busca não devolveu linha.
 
+No worktree da `builder/bob-the-builder`, o `python3 .claude/skills/notes-checker/scripts/check_notes.py` deu 0 erros e 3 avisos `review-without-number`, os mesmos de antes.
+
 ### Fora deste PR
 
 Não abri issue. Continuam como follow-up a meeting-runner, que precisa capturar a recusa, e o `_safe_name`, que junta "Ana Paula" e "Ana-Paula" no mesmo home.

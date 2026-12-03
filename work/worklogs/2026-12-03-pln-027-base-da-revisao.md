@@ -136,3 +136,24 @@ O PR continua em **Requer alterações** até o revisor reverificar. A correçã
 A10, a leitura fora da raiz por `../`, fica para a entrega 2. O chamador de `append_review_event` também.
 
 plan-runner: 248 testes, todos verdes. meeting-runner, de novo, na raiz de cada checkout: 304 testes, 5 falhas e 6 skips, listas iguais em `5aee136` e na ponta. O revisor viu 0 falhas e 6 skips; as 5 falhas se reproduzem aqui e são do ambiente. `REV-026*` e `REV-027*` não foram reescritos.
+
+## Rodada 3
+
+O PR continua em **Requer alterações** até o revisor reverificar.
+
+A opção do R1: nenhum texto do parecer prova o aceite. Qualquer texto no REV forja o aceite, e isso fica para o verbo da entrega 2. Bloqueante em `deferred`, em `false` e na entrada `accepted_risk` (o mapa grava `deferred`) não fecha nesta entrega. A recusa é uma linha que aponta esse verbo. O caminho `aceite:` mais issue saiu. S1, a conferência de que a issue existe, saiu junto com esse caminho.
+
+Onde ficou cada Média:
+
+- A isenção do `finding-without-state` entra neste PR. Vale só para `work/reviews/REV-026-pln-021-p1-a-p7.md` e `work/reviews/REV-027-pln-021-p11.md`. Em `5aee136` esses dois arquivos tinham 0 avisos. Com a isenção, continuam com 0.
+- O parser linear da seta (A6) entra neste PR. `arrow_destination` percorre a linha com `find` e `strip`, sem regex. O teste usa 200 mil espaços e o teto de 1 s. O mutante que volta `re.search` morre.
+- A PLN-017 foi medida antes de qualquer mudança. No clone `--single-branch` de `workstream/playground` em `5aee136`, `test_pln017_closed_finds_the_evidence_and_the_hours` passa. No clone `--single-branch` da ponta `80edbdf`, falha: espera `review-empty` de `REV-023`, e esse parecer só aparece quando o git enxerga outras branches locais. A regressão é deste PR. A correção entra aqui: o parecer fica no fixture `tests/fixtures/raiz/work/reviews/REV-023-pln-017-meeting-runner-v2-final.md`, e o teste deixa de depender de branch local.
+
+- R1 `deferred`: `test_review_record.py::test_blocking_deferred_never_closes_even_with_acceptance_and_issue`. Mutante: tirar `deferred` do conjunto que recusa.
+- R1 `false`: `test_blocking_false_never_closes_even_with_acceptance_and_issue`. Mutante: tirar `false` do conjunto.
+- R1 `accepted_risk`: `test_blocking_accepted_risk_never_closes_even_with_acceptance_and_issue`. Mutante: tirar o alias do mapa. Os três trazem `aceite: Anderson` e a issue `a-boa`, e mesmo assim recusam.
+- R2: `test_link_label_does_not_exempt_the_old_map`, `test_rev_026_qualquer_is_not_exempt`, `test_rev_02_prefix_is_not_exempt`, `test_only_the_two_on_disk_names_are_exempt`. Mutantes: isentar pelo rótulo `REV-027`, por prefixo `REV-026` e por prefixo `REV-02`. O de `REV-02` é o S2.
+- R3: `test_high_or_medium_with_nao_and_no_state_is_refused`. Mutante: Alta ou Média com `bloqueante: não` e sem estado fecha. `test_item2_targets` deixou de fixar esse fechamento.
+- `finding-without-state`: `test_finding_rules.py::test_legacy_files_skip_finding_without_state`. Mutante: a isenção some.
+
+plan-runner neste workspace: 255 testes, verdes. No clone `--single-branch` da ponta, com estes arquivos, também 255, verdes. meeting-runner, de novo, na raiz de cada checkout: 304 testes, 5 falhas e 6 skips, listas iguais em `5aee136` e na ponta. `REV-026*` e `REV-027*` não foram reescritos.

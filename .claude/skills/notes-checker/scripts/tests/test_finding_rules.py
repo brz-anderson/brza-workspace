@@ -43,6 +43,19 @@ class FindingRules(unittest.TestCase):
         self.put("### A1 — Visto\n\n> bug · Alta · estado: verified · → corrigido aqui\n\n**Evidência:** `a.py:1`\n")
         self.assertNotIn("verified-without-evidence", self.rules())
 
+    def test_legacy_files_skip_finding_without_state(self):
+        body = review("### A1 — Sem estado\n\n**Evidência:** `a.py:1`\n")
+        for name in ("REV-026-pln-021-p1-a-p7.md", "REV-027-pln-021-p11.md", "REV-026-qualquer.md"):
+            path = os.path.join(self.root, "work", "reviews", name)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(body)
+        _files, _errors, warnings, _broken = check_notes.check(self.root)
+        bare = [item for item in warnings if item[0] == "finding-without-state"]
+        names = [os.path.basename(item[1]) for item in bare]
+        self.assertNotIn("REV-026-pln-021-p1-a-p7.md", names)
+        self.assertNotIn("REV-027-pln-021-p11.md", names)
+        self.assertIn("REV-026-qualquer.md", names)
+
     def test_fixed_without_sha(self):
         self.put("### A1 — Corrigido\n\n> bug · Alta · estado: fixed · → corrigido aqui\n\n**Evidência:** `a.py:1`\n")
         self.assertIn("fixed-without-sha", self.rules())

@@ -213,12 +213,14 @@ o `executor.py open` só roda depois do pedido daquele passo.
 **O laço de revisão tem no máximo 3 rodadas**; depois, escala para Anderson. Rodada extra só com a frase dele na
 Entrevista. O gate automático corre em todo passo; o revisor modelo só entra com gatilho de risco (segurança,
 contrato, migração, diff grande) ou no fim da fase. A re-revisão é sessão nova, sem `--resume`. A gravidade é
-Alta, Média ou Baixa, com o campo bloqueante. A isenção de `importante` e `sugestão` vale só para `REV-026` e
-`REV-027`. Fora deles, Alta e Média sem o campo recusam o fechamento, e `importante` com `bloqueante: sim` bloqueia.
-Baixa com `bloqueante: sim` não bloqueia e é acusada numa linha. Gravidade ausente ou desconhecida recusa o
-fechamento e não vira Baixa. O estado do achado fica no parecer e é espelhado em `execution.json`; bloqueante em
-`open` ou `fixed` não fecha. Bloqueante em `deferred` ou `false` só fecha com `aceite: Anderson` e uma issue que
-existe. Revisor automático é dado
+Alta, Média ou Baixa, com o campo bloqueante. A isenção de `importante` e `sugestão` vale só para os arquivos
+`REV-026-pln-021-p1-a-p7.md` e `REV-027-pln-021-p11.md`. O rótulo do link e um prefixo não isentam. Fora deles,
+Alta e Média sem o campo recusam o fechamento, `importante` com `bloqueante: sim` bloqueia, e Alta ou Média com
+`bloqueante: não` e sem estado também recusam. Baixa com `bloqueante: sim` não bloqueia e é acusada numa linha.
+Gravidade ausente ou desconhecida recusa o fechamento e não vira Baixa. O estado do achado fica no parecer e é
+espelhado em `execution.json`; bloqueante em `open` ou `fixed` não fecha. A entrada `accepted_risk` grava
+`deferred`. Bloqueante em `deferred` ou `false` não fecha nesta entrega: o texto do parecer não prova o aceite, e
+a linha aponta o verbo da entrega 2. Revisor automático é dado
 isolado na triagem, nunca veredito, e não gasta rodada. Sem tokens no runtime, o registro grava `tokens: null`, e
 esse null não trava. A memória do revisor permanece em `.claude/agent-memory/`.
 

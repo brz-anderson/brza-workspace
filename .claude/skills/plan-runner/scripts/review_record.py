@@ -5,11 +5,13 @@ Cada achado sai do parecer com id, gravidade, bloqueio, confiança, destino, est
 `high`, `medium` ou `low` (rótulos Alta, Média e Baixa). O estado gravado é `open`, `fixed`, `verified`, `false` ou
 `deferred`. O parecer é a fonte; `mirror` copia a lista para `findings` em `execution.json`.
 
-O mapa que lê `importante` como Alta não bloqueante e `sugestão` como Baixa vale só para `REV-026` e `REV-027`.
-Fora deles, Alta e Média sem `bloqueante:` recusam o fechamento, e `importante` com `bloqueante: sim` bloqueia.
-Baixa com `bloqueante: sim` não bloqueia, e o checador acusa isso numa linha. Gravidade ausente ou desconhecida
-não vira Baixa. O estado é o token inteiro, comparado por igualdade com a lista fechada. Bloqueante em `deferred`
-ou `false` só fecha com `aceite: Anderson` e uma `issue:` que existe.
+O mapa que lê `importante` como Alta não bloqueante e `sugestão` como Baixa vale só para os arquivos
+`REV-026-pln-021-p1-a-p7.md` e `REV-027-pln-021-p11.md`. O rótulo do link e um prefixo não isentam. Fora deles,
+Alta e Média sem `bloqueante:` recusam o fechamento, e `importante` com `bloqueante: sim` bloqueia. Alta ou Média
+com `bloqueante: não` e sem estado também recusam. Baixa com `bloqueante: sim` não bloqueia, e o checador acusa
+isso numa linha. Gravidade ausente ou desconhecida não vira Baixa. O estado é o token inteiro, comparado por
+igualdade com a lista fechada. A entrada `accepted_risk` grava `deferred`. Bloqueante em `deferred` ou `false`
+não fecha nesta entrega: o texto do parecer não prova o aceite, e a linha aponta o verbo da entrega 2.
 
 `review_log` guarda `review_requested`, `review_verdict`, `finding_state_changed` e `round_closed`. Cada evento tem
 `timestamp`, `round` e `tokens`. `tokens` fica null enquanto o runtime não informar o consumo, e null não é erro.
@@ -43,8 +45,12 @@ STATE = {
     "fixed": "fixed", "corrigido": "fixed",
     "verified": "verified", "verificado": "verified",
     "false": "false", "falso": "false",
-    "deferred": "deferred", "adiado": "deferred",
+    "deferred": "deferred", "adiado": "deferred", "accepted_risk": "deferred",
 }
+LEGACY_FILES = frozenset({
+    "REV-026-pln-021-p1-a-p7.md",
+    "REV-027-pln-021-p11.md",
+})
 REVIEW_EVENTS = ("review_requested", "review_verdict", "finding_state_changed", "round_closed")
 BLOCKING_OPEN = "bloqueante em open, sem verified"
 BLOCKING_FIXED = "bloqueante em fixed, sem verified"
@@ -74,10 +80,9 @@ def _severity_token(parts):
     return None
 
 
-def legacy_map_applies(rev_id):
-    """A isenção do mapa antigo vale só para os pareceres REV-026 e REV-027."""
-    rid = rev_id or ""
-    return rid in ("REV-026", "REV-027") or rid.startswith("REV-026-") or rid.startswith("REV-027-")
+def legacy_file(path):
+    """A isenção é o nome do arquivo no disco, não o rótulo do link nem um prefixo."""
+    return os.path.basename(os.path.normpath(path or "")) in LEGACY_FILES
 
 
 def arrow_destination(line):
@@ -108,9 +113,9 @@ def _said_blocking(text):
     return None
 
 
-def _blocking(text, severity, legacy, rev_id):
+def _blocking(text, severity, legacy, legacy_file):
     """None quando Alta ou Média não trazem um sim ou não reconhecido. Baixa e o mapa antigo não bloqueiam."""
-    if legacy_map_applies(rev_id) and legacy in LEGACY_SEVERITY:
+    if legacy_file and legacy in LEGACY_SEVERITY:
         return False
     if severity == "low":
         return False
@@ -163,7 +168,7 @@ def _round(text):
     return int(match.group(1)) if match else None
 
 
-def parse_block(rev_id, aid, heading_rest, block):
+def parse_block(rev_id, aid, heading_rest, block, legacy_file=False):
     quote = None
     for line in block[1:]:
         if line.lstrip().startswith(">"):
@@ -201,7 +206,8 @@ def parse_block(rev_id, aid, heading_rest, block):
         "severity": severity,
         "severity_token": None if severity else token,
         "legacy": legacy,
-        "blocking": _blocking(quote or "", severity, legacy, rev_id),
+        "legacy_file": bool(legacy_file),
+        "blocking": _blocking(quote or "", severity, legacy, legacy_file),
         "blocking_said": _said_blocking(quote or "") is True,
         "blocking_word": _blocking_word(quote or ""),
         "acceptance": (_acceptance(quote or "")),
@@ -214,7 +220,7 @@ def parse_block(rev_id, aid, heading_rest, block):
     }
 
 
-def parse_review(text, rev_id):
+def parse_review(text, rev_id, legacy_file=False):
     lines = text.splitlines()
     heads = []
     for index, line in enumerate(lines):
@@ -224,7 +230,7 @@ def parse_review(text, rev_id):
     findings = []
     for pos, (index, aid, rest) in enumerate(heads):
         end = heads[pos + 1][0] if pos + 1 < len(heads) else len(lines)
-        findings.append(parse_block(rev_id, aid, rest, lines[index:end]))
+        findings.append(parse_block(rev_id, aid, rest, lines[index:end], legacy_file=legacy_file))
     return findings
 
 
@@ -245,7 +251,8 @@ def linked_reviews(pl, read_note):
             if text is None:
                 found.append({"id": rev_id, "path": rel, "missing": True, "findings": [], "empty_mark": False})
             else:
-                found.append({"id": rev_id, "path": rel, "missing": False, "findings": parse_review(text, rev_id),
+                found.append({"id": rev_id, "path": rel, "missing": False,
+                              "findings": parse_review(text, rev_id, legacy_file=legacy_file(path)),
                               "empty_mark": has_empty_mark(text)})
     return found
 
@@ -302,6 +309,17 @@ def low_blocking_problem(finding):
     return None
 
 
+def nonblocking_without_state_problem(finding):
+    """Alta ou Média com bloqueante não e sem estado recusam, na mesma forma da acusação da Baixa."""
+    if finding.get("legacy_file"):
+        return None
+    if finding["severity"] not in ("high", "medium") or finding["blocking"] is not False:
+        return None
+    if finding["state"] is not None or finding["state_raw"]:
+        return None
+    return "%s: %s com bloqueante não sem estado" % (finding["id"], severity_label(finding["severity"]))
+
+
 def blocking_problem(finding):
     """Bloqueante em open ou fixed, ou sem estado, não fecha. verified fecha. deferred e false passam por release_problem."""
     if finding["state_raw"] or not finding["blocking"]:
@@ -314,18 +332,22 @@ def blocking_problem(finding):
 
 
 def release_problem(finding, issue_exists):
-    """Bloqueante em deferred ou false só fecha com aceite de Anderson e issue existente."""
+    """Bloqueante em deferred ou false não fecha nesta entrega.
+
+    `accepted_risk` entra como `deferred`. Aceite e issue no texto do parecer não liberam, e `issue_exists`
+    fica na assinatura sem abrir esse caminho.
+    """
     if not finding["blocking"] or finding["state"] not in ("deferred", "false"):
         return None
-    if finding.get("acceptance") == "Anderson" and issue_exists:
-        return None
-    return "%s: bloqueante em %s sem aceite de Anderson e issue existente" % (finding["id"], finding["state"])
+    return "%s: bloqueante em %s não fecha nesta entrega; o aceite vem pelo verbo da entrega 2" % (
+        finding["id"], finding["state"])
 
 
 def finding_problems(finding, issue_exists=False):
     return [msg for msg in (
         severity_problem(finding), state_problem(finding), blocking_field_problem(finding),
-        low_blocking_problem(finding), blocking_problem(finding), release_problem(finding, issue_exists),
+        low_blocking_problem(finding), nonblocking_without_state_problem(finding),
+        blocking_problem(finding), release_problem(finding, issue_exists),
     ) if msg]
 
 

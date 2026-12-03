@@ -528,13 +528,24 @@ def _has_sha(body):
     return re.search(r"(?<!\w)(?=[0-9a-f]*\d)[0-9a-f]{7,40}(?!\w)", body) is not None
 
 
-def finding_shape(text):
-    """Avisos de estado, evidência e sha. O token de estado entra inteiro."""
+LEGACY_REVIEW_FILES = frozenset({
+    "REV-026-pln-021-p1-a-p7.md",
+    "REV-027-pln-021-p11.md",
+})
+
+
+def finding_shape(text, path=None):
+    """Avisos de estado, evidência e sha. O token de estado entra inteiro.
+
+    `finding-without-state` não acusa os dois pareceres antigos, pelo nome do arquivo no disco.
+    """
+    exempt = os.path.basename(path or "") in LEGACY_REVIEW_FILES
     found = []
     for aid, body in review_finding_blocks(text):
         word = _state_word(body)
         if word is None:
-            found.append(("finding-without-state", aid))
+            if not exempt:
+                found.append(("finding-without-state", aid))
             continue
         token = word.lower()
         if token in ("verified", "verificado") and "**Evidência:**" not in body:
@@ -806,7 +817,7 @@ def check(root):
         if genre == "review":
             for finding in findings_without_evidence(text):
                 warnings.append(("finding-without-evidence", rel, finding))
-            for rule, finding in finding_shape(text):
+            for rule, finding in finding_shape(text, rel):
                 warnings.append((rule, rel, finding))
         if genre == "plan" and rel.endswith("-plan.md") and status in OPEN_STATUSES:
             open_plans.append((rel, src_full, fm, text))

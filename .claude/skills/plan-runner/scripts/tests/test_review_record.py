@@ -30,8 +30,8 @@ class Base(unittest.TestCase):
         for d in self.dirs:
             shutil.rmtree(d, ignore_errors=True)
 
-    def plant(self, review_name, filename):
-        text = fixture(os.path.join("reviews", filename))
+    def plant(self, review_name, filename, source=None):
+        text = fixture(os.path.join("reviews", source or filename))
         rev = "\n## Revisões\n\n- [%s: o parecer](../../work/reviews/%s) — 2026-12-03.\n" % (review_name, filename)
         extra = {"work/reviews/%s" % filename: text,
                  "work/issues/a-boa.md": "---\nstatus: open\n---\n\n# Uma issue\n"}
@@ -69,14 +69,15 @@ class Formats(Base):
         self.assertFalse(a3["blocking"])
         self.assertEqual(a3["state"], "open")
         self.assertEqual(by_id["REV-901/A5"]["state"], "false")
-        self.assertTrue(by_id["REV-901/A5"]["blocking"])
-        self.assertTrue(by_id["REV-901/A4"]["blocking"])
+        self.assertFalse(by_id["REV-901/A5"]["blocking"])
+        self.assertFalse(by_id["REV-901/A4"]["blocking"])
         self.assertEqual(by_id["REV-901/A4"]["state"], "deferred")
         overview = plan_state.state(path)
         self.assertEqual(overview["findings"][0]["id"], "REV-901/A1")
         self.assertNotIn("finding-blocking", {p["code"] for p in overview["problems"]})
 
     def test_blocking_false_state_does_not_refuse(self):
+        """False não bloqueante fecha. O bloqueante em false é o teste que recusa o aceite forjado."""
         _, path = self.plant("REV-901", "REV-901-novo.md")
         result = close_check.check(path)
         self.assertTrue(result["clean"], self.details(result))
@@ -106,7 +107,7 @@ class Formats(Base):
         self.assertEqual(findings["A2"]["state"], "deferred")
 
     def test_old_format_maps_importante_and_sugestao(self):
-        root, path = self.plant("REV-026", "REV-902-antigo.md")
+        root, path = self.plant("REV-026", "REV-026-pln-021-p1-a-p7.md", source="REV-902-antigo.md")
         result = close_check.check(path)
         self.assertTrue(result["clean"], self.details(result))
         with open(plan_panel.manifest_path(root, "PLN-900"), encoding="utf-8") as f:
@@ -282,10 +283,11 @@ class Round2(Base):
         self.assertEqual(lines, ["REV-953/A1: bloqueante inválido (simulado)"])
         self.assertFalse(result["clean"])
 
-    def caso(self, rev_id, body):
-        filename = "%s-caso.md" % rev_id.lower()
-        text = "---\nstatus: done\n---\n\n# %s: caso\n\n%s\n" % (rev_id, body)
-        rev = "\n## Revisões\n\n- [%s: o parecer](../../work/reviews/%s) — 2026-12-03.\n" % (rev_id, filename)
+    def caso(self, rev_id, body, filename=None, label=None):
+        filename = filename or ("%s-caso.md" % rev_id.lower())
+        label = label or rev_id
+        text = "---\nstatus: done\n---\n\n# %s: caso\n\n%s\n" % (label, body)
+        rev = "\n## Revisões\n\n- [%s: o parecer](../../work/reviews/%s) — 2026-12-03.\n" % (label, filename)
         extra = {"work/reviews/%s" % filename: text,
                  "work/issues/a-boa.md": "---\nstatus: open\n---\n\n# Uma issue\n"}
         root, path = _paths.plan_tmp(plan(DONE, ROUND1, fm=FM, extra=rev), design=DESIGN, extra=extra)
@@ -340,25 +342,85 @@ class Round2(Base):
         self.assertFalse(any("bloqueante em open" in d for d in self.details(result)))
         self.assertFalse(result["clean"])
 
-    def test_blocking_deferred_and_false_need_acceptance_and_an_issue(self):
-        bare = (
-            "### A1 — Adiado\n\n> bug · Alta · bloqueante: sim · confiança 90 · estado: deferred · → descartado\n\n**Evidência:** `a.py:1`\n\n"
-            "### A2 — Falso\n\n> bug · Alta · bloqueante: sim · confiança 90 · estado: false · → falso\n\n**Por que é falso:** x.\n\n**Evidência:** `a.py:2`\n\n"
-            "### A3 — Quase\n\n> bug · Alta · bloqueante: sim · confiança 90 · estado: deferred · aceite: anderson · issue: a-boa · → descartado\n\n**Evidência:** `a.py:3`\n")
-        _, path = self.caso("REV-960", bare)
+    def _release(self, rev_id, state):
+        extra = ""
+        if state == "false":
+            extra = "**Por que é falso:** x.\n\n"
+        body = (
+            "### A1 — Caso\n\n> bug · Alta · bloqueante: sim · confiança 90 · estado: %s · "
+            "aceite: Anderson · issue: a-boa · → descartado\n\n%s**Evidência:** `a.py:1`\n" % (state, extra))
+        _, path = self.caso(rev_id, body)
         result = close_check.check(path)
-        lines = [d for d in self.details(result) if "aceite de Anderson" in d]
+        return [d for d in self.details(result) if "não fecha nesta entrega" in d], result
+
+    def test_blocking_deferred_never_closes_even_with_acceptance_and_issue(self):
+        lines, result = self._release("REV-960", "deferred")
         self.assertEqual(lines, [
-            "REV-960/A1: bloqueante em deferred sem aceite de Anderson e issue existente",
-            "REV-960/A2: bloqueante em false sem aceite de Anderson e issue existente",
-            "REV-960/A3: bloqueante em deferred sem aceite de Anderson e issue existente"])
+            "REV-960/A1: bloqueante em deferred não fecha nesta entrega; o aceite vem pelo verbo da entrega 2"])
         self.assertFalse(result["clean"])
-        granted = (
-            "### A1 — Adiado\n\n> bug · Alta · bloqueante: sim · confiança 90 · estado: deferred · aceite: Anderson · issue: a-boa · → descartado\n\n**Evidência:** `a.py:1`\n\n"
-            "### A2 — Falso\n\n> bug · Alta · bloqueante: sim · confiança 90 · estado: false · aceite: Anderson · issue: a-boa · → falso\n\n**Por que é falso:** x.\n\n**Evidência:** `a.py:2`\n")
-        _, path = self.caso("REV-961", granted)
+
+    def test_blocking_false_never_closes_even_with_acceptance_and_issue(self):
+        lines, result = self._release("REV-961", "false")
+        self.assertEqual(lines, [
+            "REV-961/A1: bloqueante em false não fecha nesta entrega; o aceite vem pelo verbo da entrega 2"])
+        self.assertFalse(result["clean"])
+
+    def test_blocking_accepted_risk_never_closes_even_with_acceptance_and_issue(self):
+        lines, result = self._release("REV-962", "accepted_risk")
+        self.assertEqual(lines, [
+            "REV-962/A1: bloqueante em deferred não fecha nesta entrega; o aceite vem pelo verbo da entrega 2"])
+        self.assertFalse(any("estado desconhecido" in d for d in self.details(result)))
+        self.assertFalse(result["clean"])
+        parsed = review_record.parse_review(
+            "### A1 — Caso\n\n> bug · Alta · bloqueante: sim · estado: accepted_risk · → descartado\n", "REV-962")
+        self.assertEqual(parsed[0]["state"], "deferred")
+
+    def test_link_label_does_not_exempt_the_old_map(self):
+        body = "### A1 — Novo\n\n> bug · importante · bloqueante: sim · confiança 90 · estado: open · → corrigido aqui\n\n**Evidência:** `a.py:1`\n"
+        _, path = self.caso("REV-970", body, filename="REV-900-novo.md", label="REV-027")
         result = close_check.check(path)
-        self.assertTrue(result["clean"], self.details(result))
+        lines = [d for d in self.details(result) if "bloqueante em open" in d]
+        self.assertEqual(lines, ["REV-027/A1: bloqueante em open, sem verified"])
+        self.assertFalse(result["clean"])
+
+    def test_rev_026_qualquer_is_not_exempt(self):
+        body = "### A1 — Novo\n\n> bug · importante · bloqueante: sim · confiança 90 · estado: open · → corrigido aqui\n\n**Evidência:** `a.py:1`\n"
+        _, path = self.caso("REV-971", body, filename="REV-026-qualquer.md", label="REV-026")
+        result = close_check.check(path)
+        lines = [d for d in self.details(result) if "bloqueante em open" in d]
+        self.assertEqual(lines, ["REV-026/A1: bloqueante em open, sem verified"])
+        self.assertFalse(result["clean"])
+
+    def test_rev_02_prefix_is_not_exempt(self):
+        body = "### A1 — Novo\n\n> bug · importante · bloqueante: sim · confiança 90 · estado: open · → corrigido aqui\n\n**Evidência:** `a.py:1`\n"
+        _, path = self.caso("REV-972", body, filename="REV-02-prefixo.md", label="REV-02")
+        result = close_check.check(path)
+        lines = [d for d in self.details(result) if "bloqueante em open" in d]
+        self.assertEqual(lines, ["REV-02/A1: bloqueante em open, sem verified"])
+        self.assertFalse(result["clean"])
+
+    def test_only_the_two_on_disk_names_are_exempt(self):
+        body = "### A1 — Antigo\n\n> bug · importante · bloqueante: sim · confiança 90 · → corrigido aqui\n\n**Evidência:** `a.py:1`\n"
+        for name in ("REV-026-pln-021-p1-a-p7.md", "REV-027-pln-021-p11.md"):
+            with self.subTest(name=name):
+                _, path = self.caso("REV-973", body, filename=name, label="REV-980")
+                result = close_check.check(path)
+                self.assertFalse(any("bloqueante" in d for d in self.details(result)), self.details(result))
+                self.assertTrue(result["clean"], self.details(result))
+
+    def test_high_or_medium_with_nao_and_no_state_is_refused(self):
+        body = (
+            "### A1 — Alta\n\n> bug · Alta · bloqueante: não · confiança 90 · → corrigido aqui\n\n**Evidência:** `a.py:1`\n\n"
+            "### A2 — Media\n\n> bug · Média · bloqueante: não · confiança 90 · → descartado\n\n**Evidência:** `a.py:2`\n\n"
+            "### A3 — Com estado\n\n> bug · Alta · bloqueante: não · confiança 90 · estado: open · → descartado\n\n**Evidência:** `a.py:3`\n")
+        _, path = self.caso("REV-974", body)
+        result = close_check.check(path)
+        lines = [d for d in self.details(result) if "bloqueante não sem estado" in d]
+        self.assertEqual(lines, [
+            "REV-974/A1: Alta com bloqueante não sem estado",
+            "REV-974/A2: Média com bloqueante não sem estado"])
+        self.assertFalse(any("REV-974/A3" in d for d in self.details(result)))
+        self.assertFalse(result["clean"])
 
     def test_review_without_findings_needs_the_mark(self):
         _, path = self.caso("REV-930", "Texto sem achado.\n")
@@ -376,10 +438,10 @@ class Round2(Base):
         source = inspect.getsource(review_record.arrow_destination)
         self.assertNotIn("re.", source)
         self.assertNotIn(r"\s*", source)
-        line = "→" + (" " * 20000) + "falso"
+        line = "→" + (" " * 200000) + "falso"
         started = time.perf_counter()
         self.assertEqual(review_record.arrow_destination(line), "falso")
-        self.assertLess(time.perf_counter() - started, 0.5)
+        self.assertLess(time.perf_counter() - started, 1.0)
         self.assertEqual(review_record.arrow_destination("> bug · → corrigido aqui (P11)"), "corrigido aqui (P11)")
 
     def test_invalid_json_is_one_line_and_does_not_overwrite(self):

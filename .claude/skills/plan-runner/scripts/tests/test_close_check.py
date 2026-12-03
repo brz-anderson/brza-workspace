@@ -77,9 +77,9 @@ class Items(Base):
 
     def test_item2_targets(self):
         review = reviewed(
-            "### A1 — Corrige o que quebra\n\n> bug · importante · bloqueante: não · confiança 90 · → corrigido aqui\n\n**Evidência:** `a.py:1`",
+            "### A1 — Corrige o que quebra\n\n> bug · importante · bloqueante: não · confiança 90 · estado: open · → corrigido aqui\n\n**Evidência:** `a.py:1`",
             "### A2 — Vai a issue que existe\n\n> bug · sugestão · confiança 90 · → issue a-issue-boa\n\n**Evidência:** `a.py:2`",
-            "### A3 — Falso\n\n> bug · importante · bloqueante: não · confiança 95 · → falso\n\n**Por que é falso:** x.",
+            "### A3 — Falso\n\n> bug · importante · bloqueante: não · confiança 95 · estado: open · → falso\n\n**Por que é falso:** x.",
             "### A4 — Título → descartado, por custo\n\n> lacuna · Baixa · bloqueante: não · confiança 90 · estado: deferred\n\n**Evidência:** `a.py:4`")
         rev = "\n## Revisões\n\n- [REV-900: o parecer](../../work/reviews/REV-900-p.md) — 2026-11-10, 4 achados.\n"
         extra = {"work/reviews/REV-900-p.md": review, "work/issues/a-issue-boa.md": note("open")}

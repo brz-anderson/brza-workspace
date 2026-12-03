@@ -200,7 +200,7 @@ def problems(plan):
                     code = "finding-severity"
                 elif "estado desconhecido" in msg:
                     code = "finding-state"
-                elif "aceite de Anderson" in msg:
+                elif "não fecha nesta entrega" in msg:
                     code = "finding-release"
                 elif msg.startswith("%s: Baixa com" % finding["id"]):
                     code = "finding-low"

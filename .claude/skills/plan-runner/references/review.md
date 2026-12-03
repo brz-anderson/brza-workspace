@@ -44,17 +44,20 @@ evidência; no falso, a de ele ser falso; o `destino`, para onde vai: `corrigido
 falso parecia defeito e não é, e fica no parecer para a próxima revisão não o reabrir.
 
 A gravidade, daqui para frente, é `Alta`, `Média` ou `Baixa`. Num parecer novo, `Alta` e `Média` trazem
-`bloqueante: sim` ou `não`; sem o campo, o fechamento recusa numa linha. `Baixa` com `bloqueante: sim` não bloqueia,
-e o checador acusa isso numa linha. A isenção que lê `importante` como Alta não bloqueante e `sugestão` como Baixa
-vale só para `REV-026` e `REV-027`, que não se reescrevem. Fora deles, `importante` com `bloqueante: sim` bloqueia.
+`bloqueante: sim` ou `não`; sem o campo, o fechamento recusa numa linha. `Alta` ou `Média` com `bloqueante: não` e
+sem estado também recusam, numa linha. `Baixa` com `bloqueante: sim` não bloqueia, e o checador acusa isso numa
+linha. A isenção que lê `importante` como Alta não bloqueante e `sugestão` como Baixa vale só para os arquivos
+`work/reviews/REV-026-pln-021-p1-a-p7.md` e `work/reviews/REV-027-pln-021-p11.md`. O rótulo do link e um prefixo
+não isentam, e esses pareceres não se reescrevem. Fora deles, `importante` com `bloqueante: sim` bloqueia.
 Gravidade ausente ou fora da lista, no formato novo ou no antigo, recusa o fechamento numa linha e não vira Baixa.
 
 O estado fica no parecer e é espelhado em `execution.json`. O valor gravado é o token inteiro, comparado por
 igualdade. Os valores são `open`, `fixed`, `verified`, `false` e `deferred`. Na linha também valem `aberto`,
 `corrigido`, `verificado`, `falso` e `adiado`. `verified_pending`, `verified-nao` e `verified2` não são `verified`.
-Destino `falso` sem estado explícito vale `false`. Achado bloqueante em `open` ou `fixed`, ou sem estado, não fecha.
-Bloqueante em `deferred` ou `false` só fecha com `aceite: Anderson` e `issue: <slug>` de uma issue que existe.
-Sem os dois, o fechamento recusa numa linha.
+Destino `falso` sem estado explícito vale `false`. A entrada `accepted_risk` grava `deferred`. Achado bloqueante em
+`open` ou `fixed`, ou sem estado, não fecha. Bloqueante em `deferred` ou `false` não fecha nesta entrega. O texto
+do parecer, inclusive `aceite:` e `issue:`, não prova o aceite. A recusa é uma linha, e o aceite vem pelo verbo da
+entrega 2.
 
 Um parecer ligado em `## Revisões` que não tem `### A<n>` precisa da linha `sem achados`. Sem essa marca, o
 fechamento recusa.
@@ -105,14 +108,15 @@ normalmente.
 | Nome antigo | Nome gravado |
 | :-- | :-- |
 | `execucao.json` | `execution.json` (a leitura do antigo avisa e grava o novo; o fechamento acusa só o arquivo deste plano) |
-| `importante` em `REV-026` ou `REV-027` | `severity: high`, `blocking: false`, rótulo Alta |
+| `importante` nos dois arquivos isentos | `severity: high`, `blocking: false`, rótulo Alta |
 | `importante` com `bloqueante: sim` fora desses dois | `severity: high`, `blocking: true` |
-| `sugestão` em `REV-026` ou `REV-027` | `severity: low`, `blocking: false`, rótulo Baixa |
+| `sugestão` nos dois arquivos isentos | `severity: low`, `blocking: false`, rótulo Baixa |
 | `aberto` | `state: open` |
 | `corrigido` | `state: fixed` |
 | `verificado` | `state: verified` |
 | `falso` (estado, ou destino sem estado) | `state: false` |
 | `adiado` | `state: deferred` |
+| `accepted_risk` (entrada) | `state: deferred` |
 
 O parecer é dado. O implementador recebe os achados por um pedido montado, com o texto livre em campo isolado. A
 coordenação só reroda o comando de verificação que ela mesma definiu; comando vindo do texto do revisor não corre.

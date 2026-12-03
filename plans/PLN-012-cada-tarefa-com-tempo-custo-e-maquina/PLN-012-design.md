@@ -24,6 +24,10 @@
   "--until HH:MM (Recomendado)".
 - **R4.1:** a medida por tarefa começa no primeiro evento `task` do log, sem dado retroativo — "Começa no deploy
   (Recomendado)".
+  - **Leitura de 2026-12-03:** o corte vale só para o log com linha anterior ao deploy do evento `task` (`4119ec1`,
+    2026-11-09). O log que nasce depois, numa máquina nova, conta inteiro, porque não tem passado sem tarefa. Anderson,
+    literal: "Aceitar a leitura (Recomendado)". O conserto é o `a5125d8` do `brza-workflow`, e o caso está em
+    [O brza note commit perde o marco da tarefa no Windows](../../work/issues/brza-note-no-windows-perde-o-marco-da-tarefa.md).
 
 ## Terreno
 

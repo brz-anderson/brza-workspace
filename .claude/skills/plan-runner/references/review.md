@@ -43,15 +43,32 @@ evidência; no falso, a de ele ser falso; o `destino`, para onde vai: `corrigido
 `descartado`, com o porquê, ou `falso`. **`falso` não é `descartado`:** o descartado é real e não vale o conserto; o
 falso parecia defeito e não é, e fica no parecer para a próxima revisão não o reabrir.
 
-A gravidade, daqui para frente, é `Alta`, `Média` ou `Baixa`. `Alta` e `Média` podem ser bloqueantes; `Baixa` não é.
-Pareceres já gravados com `importante` ou `sugestão` não se reescrevem: o checador lê `importante` como Alta não
-bloqueante e `sugestão` como Baixa. `Média` só existe nos pareceres novos. Gravidade ausente ou fora dessa lista, no
-formato novo ou no antigo, recusa o fechamento numa linha: não vira Baixa e não é ignorada.
+A gravidade, daqui para frente, é `Alta`, `Média` ou `Baixa`. Num parecer novo, `Alta` e `Média` trazem
+`bloqueante: sim` ou `não`; sem o campo, o fechamento recusa numa linha. `Baixa` com `bloqueante: sim` não bloqueia,
+e o checador acusa isso numa linha. A isenção que lê `importante` como Alta não bloqueante e `sugestão` como Baixa
+vale só para `REV-026` e `REV-027`, que não se reescrevem. Fora deles, `importante` com `bloqueante: sim` bloqueia.
+Gravidade ausente ou fora da lista, no formato novo ou no antigo, recusa o fechamento numa linha e não vira Baixa.
 
-O estado fica no parecer e é espelhado em `execution.json`. Os valores gravados são `open`, `fixed`, `verified`,
-`false` e `deferred`. Na linha do achado também valem `aberto`, `corrigido`, `verificado`, `falso` e `adiado`. Destino
-`falso` sem estado explícito vale `false`. Achado bloqueante em `open` ou `fixed`, ou sem estado, não fecha; `fixed`
-sem `verified` não basta.
+O estado fica no parecer e é espelhado em `execution.json`. O valor gravado é o token inteiro, comparado por
+igualdade. Os valores são `open`, `fixed`, `verified`, `false` e `deferred`. Na linha também valem `aberto`,
+`corrigido`, `verificado`, `falso` e `adiado`. `verified_pending`, `verified-nao` e `verified2` não são `verified`.
+Destino `falso` sem estado explícito vale `false`. Achado bloqueante em `open` ou `fixed`, ou sem estado, não fecha.
+Bloqueante em `deferred` ou `false` só fecha com `aceite: Anderson` e `issue: <slug>` de uma issue que existe.
+Sem os dois, o fechamento recusa numa linha.
+
+Um parecer ligado em `## Revisões` que não tem `### A<n>` precisa da linha `sem achados`. Sem essa marca, o
+fechamento recusa.
+
+| Estado gravado | Nome na nota do desenho |
+| :-- | :-- |
+| `open` | a nota não nomeia o aberto |
+| `fixed` | `fixed_unverified` |
+| `verified` | `verified_fixed` |
+| `false` | `disputed` |
+| `deferred` | `accepted_risk` |
+| não gravado | `stale` |
+
+Os nomes da nota não substituem os gravados. O mapa só diz qual é qual.
 
 **Abaixo de 80 o achado não entra no parecer.** O revisor verifica até subir ou deixa de fora, e a dúvida que importa
 vai à rodada como pergunta, não como achado. A confiança é do revisor e não muda na rodada; o destino, sim.
@@ -87,9 +104,10 @@ normalmente.
 
 | Nome antigo | Nome gravado |
 | :-- | :-- |
-| `execucao.json` | `execution.json` (a leitura do antigo avisa, grava o novo e o checador acusa o antigo até não restar nenhum em `.sessions/*/`) |
-| `importante` | `severity: high`, `blocking: false`, rótulo Alta |
-| `sugestão` | `severity: low`, `blocking: false`, rótulo Baixa |
+| `execucao.json` | `execution.json` (a leitura do antigo avisa e grava o novo; o fechamento acusa só o arquivo deste plano) |
+| `importante` em `REV-026` ou `REV-027` | `severity: high`, `blocking: false`, rótulo Alta |
+| `importante` com `bloqueante: sim` fora desses dois | `severity: high`, `blocking: true` |
+| `sugestão` em `REV-026` ou `REV-027` | `severity: low`, `blocking: false`, rótulo Baixa |
 | `aberto` | `state: open` |
 | `corrigido` | `state: fixed` |
 | `verificado` | `state: verified` |

@@ -116,3 +116,23 @@ O que existe, e não chega nisso:
 O primeiro parecer deste PR saiu com o rótulo "aprovado com condições". O Anderson corrigiu o rótulo em 03/12, às 15h23 BRT. O vocabulário passa a ser o do GitHub: **Aprovado** quando não há bloqueante aberto, **Requer alterações** quando há, **Reprovado** só quando o PR não pode entrar de jeito nenhum, por risco de segurança ou por um problema grave que faria mal se fosse aceito. Em `85a6109` e em `ad4bf20` o PR está em **Requer alterações**, com A1, A2, A3 e A8 abertos. O schema de veredito do código não muda nesta entrega.
 
 A entrega 2 vai gravar o veredito como `approved`, `changes_requested` ou `rejected`, exibido como Aprovado, Requer alterações e Reprovado. O validador vai recusar qualquer outro valor, inclusive as formas em português.
+
+## Rodada 2
+
+O PR continua em **Requer alterações** até o revisor reverificar. A correção partiu de `c983178`.
+
+- A1: o estado é o token inteiro. `verified_pending`, `verified-nao` e `verified2` recusam. Teste `test_review_record.py::test_state_token_is_compared_whole`. Mutante: cortar o token no primeiro símbolo.
+- A2: Alta ou Média sem o campo recusa; `importante` com `bloqueante: sim` bloqueia fora de `REV-026` e `REV-027`; a isenção fica só nesses dois; Baixa com `bloqueante: sim` não bloqueia e é acusada. Testes `test_high_and_medium_without_the_blocking_field_fail_closed`, `test_importante_with_sim_blocks_outside_legacy_reviews`, `test_baixa_with_sim_does_not_block_and_is_accused`. Mutantes: campo ausente vira não bloqueante; importante fora do legado não bloqueia; Baixa com sim não é acusada.
+- A3: bloqueante em `deferred` ou `false` só fecha com `aceite: Anderson` e `issue:` existente. Teste `test_blocking_deferred_and_false_need_acceptance_and_an_issue`. Mutante: esses estados liberam o bloqueante.
+- A4: JSON inválido falha numa linha e não sobrescreve; a migração grava com lock e rename. Testes `test_invalid_json_is_one_line_and_does_not_overwrite` e `test_migration_locks_and_renames_atomically`. Mutantes: JSON inválido vira `{}` e é gravado; migração sem lock.
+- A5: parecer sem `### A<n>` recusa, salvo a linha `sem achados`. Teste `test_review_without_findings_needs_the_mark`. Mutante: some a marca.
+- A6: a seta é linear. Teste `test_arrow_on_a_long_line_stays_fast`, 20 mil espaços, teto de 0,5 s, e o código da função não usa regex. Mutante: a seta volta a ser regex.
+- A7: o mapa dos estados está em `references/review.md`, sem renomear. `fixed` ↔ `fixed_unverified`, `verified` ↔ `verified_fixed`, `false` ↔ `disputed`, `deferred` ↔ `accepted_risk`. `open` não tem nome na nota. `stale` não é gravado.
+- A9: os dois manifestos passam pelo checador. Iguais, acusa só o caminho antigo deste plano. Divergentes, a linha manda a coordenação apagar o arquivo antes de fechar. Outro plano não trava. Teste `test_both_names_go_through_the_checker`. Mutantes: mensagem some; outro plano trava.
+- A11: rótulo desconhecido não vira Baixa; só `###` abre achado; `bloqueante: simulado` não é `sim`; `legacy-manifest` continua erro. Testes `test_unknown_severity_label_is_not_baixa`, `test_only_a_third_level_heading_starts_a_finding`, `test_blocking_value_is_the_whole_token`, `test_plan_state.py::test_legacy_manifest_of_this_plan_is_an_error`.
+- A12: `tokens` é `null` ou inteiro `>= 0`. `True`, `False` e `-1` recusam. Teste `test_tokens_are_null_or_a_non_negative_integer`. Mutante: bool e negativo passam.
+- O `check_notes.py` avisa `finding-without-state`, `verified-without-evidence` e `fixed-without-sha`. Testes em `notes-checker/scripts/tests/test_finding_rules.py`.
+
+A10, a leitura fora da raiz por `../`, fica para a entrega 2. O chamador de `append_review_event` também.
+
+plan-runner: 248 testes, todos verdes. meeting-runner, de novo, na raiz de cada checkout: 304 testes, 5 falhas e 6 skips, listas iguais em `5aee136` e na ponta. O revisor viu 0 falhas e 6 skips; as 5 falhas se reproduzem aqui e são do ambiente. `REV-026*` e `REV-027*` não foram reescritos.

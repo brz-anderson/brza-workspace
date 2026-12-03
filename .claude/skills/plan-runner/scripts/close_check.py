@@ -101,10 +101,14 @@ def item2(pl):
         if rev["missing"]:
             missing_ids.append("%s: a nota %s não existe" % (rev["id"], rev["path"]))
             continue
+        if not rev["findings"] and not rev.get("empty_mark"):
+            missing_ids.append("%s: parecer sem achados e sem a marca" % rev["id"])
+            continue
         for finding in rev["findings"]:
             seen += 1
             findings.append(finding)
-            missing_ids.extend(review_record.finding_problems(finding))
+            exists = review_record.issue_on_disk(pl.root, finding, read_note)
+            missing_ids.extend(review_record.finding_problems(finding, exists))
             target_path = finding["destination"]
             if not target_path or re.fullmatch(r"a definir\.?", target_path.strip(), re.I):
                 missing_ids.append("%s: sem destino (`a definir`)" % finding["id"])
@@ -208,14 +212,23 @@ ITEM_LIST = [
 
 def check(plan):
     pl = plan_md.load(plan)
+    pairs = plan_panel.compared_legacy(pl.root, pl.id)
     overview = plan_state.state(pl)
     item2_result = item2(pl)
-    review_record.mirror(pl, item2_result[2])
+    manifest_errors = [p["msg"] for p in overview["problems"] if p["code"] == "manifest-invalid"]
+    try:
+        review_record.mirror(pl, item2_result[2])
+    except plan_panel.ManifestError as exc:
+        line = str(exc).split("\n", 1)[0]
+        if line not in manifest_errors:
+            manifest_errors.append(line)
     res = {1: item1(pl, overview), 2: item2_result, 3: item3(pl), 4: item4(pl), 5: item5(pl), 6: item6(pl)}
     item_list = [{"item": n, "title": t, "result": res[n][0], "detail": res[n][1]} for n, t in ITEM_LIST]
-    legacy = plan_panel.legacy_manifests(pl.root)
-    clean = not any(i["result"] == "falta" for i in item_list) and not legacy
-    return {"plan": pl.id, "items": item_list, "legacy_manifests": legacy, "clean": clean}
+    legacy = [rel for rel, _diverges in pairs]
+    legacy_lines = [plan_panel.legacy_line(rel, diverges) for rel, diverges in pairs]
+    clean = not any(i["result"] == "falta" for i in item_list) and not legacy and not manifest_errors
+    return {"plan": pl.id, "items": item_list, "legacy_manifests": legacy, "legacy_lines": legacy_lines,
+            "manifest_errors": manifest_errors, "clean": clean}
 
 
 def screen(r):
@@ -224,8 +237,10 @@ def screen(r):
         ls.append("%d. %-6s %s" % (i["item"], i["result"], i["title"]))
         for d in i["detail"]:
             ls.append("     - %s" % d)
-    for rel in r.get("legacy_manifests") or []:
-        ls.append(plan_panel.legacy_line(rel))
+    for line in r.get("legacy_lines") or [plan_panel.legacy_line(rel) for rel in r.get("legacy_manifests") or []]:
+        ls.append(line)
+    for line in r.get("manifest_errors") or []:
+        ls.append(line)
     ls.append("fechamento: %s" % ("pode seguir" if r["clean"] else "trava, algum item falta"))
     return "\n".join(ls)
 

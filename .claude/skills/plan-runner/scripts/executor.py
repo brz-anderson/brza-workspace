@@ -190,13 +190,7 @@ def write_manifest(pl, m):
     m["plan_path"] = os.path.relpath(pl.path, pl.root)
     m.setdefault("findings", [])
     m.setdefault("review_log", [])
-    path = plan_panel.manifest_path(pl.root, pl.id)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = "%s.%d.tmp" % (path, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(m, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    os.replace(tmp, path)
+    plan_panel.write_json(plan_panel.manifest_path(pl.root, pl.id), m)
 
 
 def append_event(c, e, state, note, at=None):

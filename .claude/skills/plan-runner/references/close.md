@@ -10,9 +10,9 @@ não descrito no Desenho.
 **Rode `python3 -I .claude/skills/plan-runner/scripts/close_check.py PLN-NNN` antes da rodada.** Ele confere os itens 1, 2,
 4 e 6 por máquina (`ok` / `falta` / `n/a`) e lista os candidatos dos itens 3 e 5 como `manual` — o `R` decidido sem `D`
 nem link em `## Decisões`, o commit do `brza-studio` sem resumo —, que você lê e leva à rodada. Também acusa, numa
-linha por arquivo, cada `.sessions/*/execucao.json` que ainda exista. Esse nome é o fallback temporário de
-`execution.json`: a leitura avisa e grava o nome novo, e o fallback sai quando nenhum `.sessions/*/` tiver o antigo.
-Enquanto o checador acusar um, o fallback não sai. Saída 1 com algum `falta` ou com nome antigo: o fechamento trava, e
+linha, o `.sessions/pln-nnn/execucao.json` deste plano, se ainda existir. O de outro plano não trava este fechamento.
+Se o nome antigo diverge do novo, a linha manda a coordenação apagar o antigo antes de fechar. Esse nome é o fallback
+temporário de `execution.json`: a leitura avisa e grava o nome novo. O fallback sai quando nenhum plano ainda o tiver. Saída 1 com algum `falta` ou com nome antigo: o fechamento trava, e
 a resposta é dizer o que falta e onde. O que ele não sabe julgar, você julga: o script não decide se uma rodada é
 durável, só aponta onde olhar.
 

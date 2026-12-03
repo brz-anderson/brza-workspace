@@ -5,9 +5,11 @@ Cada achado sai do parecer com id, gravidade, bloqueio, confiança, destino, est
 `high`, `medium` ou `low` (rótulos Alta, Média e Baixa). O estado gravado é `open`, `fixed`, `verified`, `false` ou
 `deferred`. O parecer é a fonte; `mirror` copia a lista para `findings` em `execution.json`.
 
-O mapa lê o parecer antigo sem reescrevê-lo: `importante` vira Alta não bloqueante e `sugestão` vira Baixa. Gravidade
-ausente ou desconhecida não vira Baixa e não é ignorada: o fechamento a recusa numa linha. Achado bloqueante em
-`open` ou `fixed`, ou sem estado, também trava até `verified`.
+O mapa que lê `importante` como Alta não bloqueante e `sugestão` como Baixa vale só para `REV-026` e `REV-027`.
+Fora deles, Alta e Média sem `bloqueante:` recusam o fechamento, e `importante` com `bloqueante: sim` bloqueia.
+Baixa com `bloqueante: sim` não bloqueia, e o checador acusa isso numa linha. Gravidade ausente ou desconhecida
+não vira Baixa. O estado é o token inteiro, comparado por igualdade com a lista fechada. Bloqueante em `deferred`
+ou `false` só fecha com `aceite: Anderson` e uma `issue:` que existe.
 
 `review_log` guarda `review_requested`, `review_verdict`, `finding_state_changed` e `round_closed`. Cada evento tem
 `timestamp`, `round` e `tokens`. `tokens` fica null enquanto o runtime não informar o consumo, e null não é erro.
@@ -18,15 +20,17 @@ import re
 import plan_panel
 
 RE_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
-RE_HEAD = re.compile(r"^#{2,4}\s+(A\d+)\b(.*)$")
-RE_BLOCK = re.compile(r"bloqueante\s*:\s*(sim|n[aã]o|yes|no|true|false)", re.I)
+RE_HEAD = re.compile(r"^###\s+(A\d+)\b(.*)$")
+RE_BLOCK = re.compile(r"bloqueante\s*:\s*(\S+)", re.I)
 RE_CONF = re.compile(r"(?:confian[cç]a|confidence)\s*:?\s*(\d+)", re.I)
-RE_STATE = re.compile(r"(?:estado|state)\s*:\s*([A-Za-zÀ-ÿ]+)", re.I)
+RE_STATE = re.compile(r"(?:estado|state)\s*:\s*([^\s·,;]+)", re.I)
 RE_ROUND = re.compile(r"(?:rodada|round)\s*:\s*(\d+)", re.I)
-RE_DEST = re.compile(r"→\s*(.+?)\s*$")
+RE_ACCEPT = re.compile(r"(?:aceite|acceptance)\s*:\s*(\S+)", re.I)
+RE_ISSUE = re.compile(r"\bissue\s*:\s*`?([A-Za-z0-9][\w.-]*)`?", re.I)
 
 TYPE_WORDS = {"bug", "desvio", "lacuna", "convenção", "convencao"}
-META_HEADS = {"bloqueante", "confiança", "confianca", "confidence", "estado", "state", "rodada", "round"}
+META_HEADS = {"bloqueante", "confiança", "confianca", "confidence", "estado", "state", "rodada", "round",
+              "aceite", "acceptance", "issue"}
 SEVERITY = {
     "alta": "high", "high": "high",
     "média": "medium", "médio": "medium", "medio": "medium", "media": "medium", "medium": "medium",
@@ -44,11 +48,15 @@ STATE = {
 REVIEW_EVENTS = ("review_requested", "review_verdict", "finding_state_changed", "round_closed")
 BLOCKING_OPEN = "bloqueante em open, sem verified"
 BLOCKING_FIXED = "bloqueante em fixed, sem verified"
+BLOCK_YES = {"sim", "yes", "true"}
+BLOCK_NO = {"não", "nao", "no", "false"}
 
 
 def severity_label(code):
     """Rótulo de exibição da gravidade gravada. Código desconhecido não vira Baixa."""
-    return LABEL.get(code)
+    if code not in LABEL:
+        return None
+    return LABEL[code]
 
 
 def _meta(part):
@@ -66,13 +74,54 @@ def _severity_token(parts):
     return None
 
 
-def _blocking(text, severity, legacy):
-    if legacy in LEGACY_SEVERITY or severity == "low":
-        return False
+def legacy_map_applies(rev_id):
+    """A isenção do mapa antigo vale só para os pareceres REV-026 e REV-027."""
+    rid = rev_id or ""
+    return rid in ("REV-026", "REV-027") or rid.startswith("REV-026-") or rid.startswith("REV-027-")
+
+
+def arrow_destination(line):
+    """O texto depois da primeira seta, sem regex. Vazio vira None."""
+    if not line:
+        return None
+    at = line.find("→")
+    if at < 0:
+        return None
+    rest = line[at + 1:].strip()
+    return rest or None
+
+
+def _blocking_word(text):
+    """O valor inteiro depois de `bloqueante:`. `simulado` não é `sim`."""
     match = RE_BLOCK.search(text or "")
     if not match:
+        return None
+    return match.group(1).strip(".,;").lower()
+
+
+def _said_blocking(text):
+    word = _blocking_word(text)
+    if word in BLOCK_YES:
+        return True
+    if word in BLOCK_NO:
         return False
-    return match.group(1).lower() in ("sim", "yes", "true")
+    return None
+
+
+def _blocking(text, severity, legacy, rev_id):
+    """None quando Alta ou Média não trazem um sim ou não reconhecido. Baixa e o mapa antigo não bloqueiam."""
+    if legacy_map_applies(rev_id) and legacy in LEGACY_SEVERITY:
+        return False
+    if severity == "low":
+        return False
+    if severity not in ("high", "medium"):
+        return False
+    word = _blocking_word(text)
+    if word in BLOCK_YES:
+        return True
+    if word in BLOCK_NO:
+        return False
+    return None
 
 
 def _dest_base(dest):
@@ -92,6 +141,16 @@ def _state(text, dest):
     if _dest_base(dest) == "falso":
         return "false", None
     return None, None
+
+
+def _acceptance(text):
+    match = RE_ACCEPT.search(text or "")
+    return match.group(1) if match else None
+
+
+def _issue_slug(text):
+    match = RE_ISSUE.search(text or "")
+    return match.group(1) if match else None
 
 
 def _confidence(text):
@@ -115,13 +174,9 @@ def parse_block(rev_id, aid, heading_rest, block):
     dest = None
     # A seta no título é prosa. O destino é o da citação, quando ela traz uma.
     if quote:
-        quote_match = RE_DEST.search(quote)
-        if quote_match:
-            dest = quote_match.group(1).strip()
+        dest = arrow_destination(quote)
     if dest is None:
-        heading_match = RE_DEST.search(heading_rest or "")
-        if heading_match:
-            dest = heading_match.group(1).strip()
+        dest = arrow_destination(heading_rest or "")
     token = None
     severity = None
     legacy = None
@@ -146,7 +201,11 @@ def parse_block(rev_id, aid, heading_rest, block):
         "severity": severity,
         "severity_token": None if severity else token,
         "legacy": legacy,
-        "blocking": _blocking(quote or "", severity, legacy),
+        "blocking": _blocking(quote or "", severity, legacy, rev_id),
+        "blocking_said": _said_blocking(quote or "") is True,
+        "blocking_word": _blocking_word(quote or ""),
+        "acceptance": (_acceptance(quote or "")),
+        "issue": _issue_slug(quote or ""),
         "confidence": _confidence(quote or ""),
         "destination": dest,
         "state": state,
@@ -184,9 +243,10 @@ def linked_reviews(pl, read_note):
             rev_id = label.split(":")[0].strip()
             text = read_note(pl.root, path)
             if text is None:
-                found.append({"id": rev_id, "path": rel, "missing": True, "findings": []})
+                found.append({"id": rev_id, "path": rel, "missing": True, "findings": [], "empty_mark": False})
             else:
-                found.append({"id": rev_id, "path": rel, "missing": False, "findings": parse_review(text, rev_id)})
+                found.append({"id": rev_id, "path": rel, "missing": False, "findings": parse_review(text, rev_id),
+                              "empty_mark": has_empty_mark(text)})
     return found
 
 
@@ -200,6 +260,14 @@ def public(finding):
         "state": finding["state"],
         "round": finding["round"],
     }
+
+
+def has_empty_mark(text):
+    """A marca explícita de um parecer que não tem achados."""
+    for line in (text or "").splitlines():
+        if line.strip().lower().rstrip(".") == "sem achados":
+            return True
+    return False
 
 
 def severity_problem(finding):
@@ -217,8 +285,25 @@ def state_problem(finding):
     return None
 
 
+def blocking_field_problem(finding):
+    """Alta ou Média sem um sim/não inteiro recusam. O mapa antigo não passa por aqui."""
+    if finding["severity"] not in ("high", "medium") or finding["blocking"] is not None:
+        return None
+    word = finding.get("blocking_word")
+    if word and word not in BLOCK_YES and word not in BLOCK_NO:
+        return "%s: bloqueante inválido (%s)" % (finding["id"], word)
+    return "%s: bloqueante ausente" % finding["id"]
+
+
+def low_blocking_problem(finding):
+    """Baixa com bloqueante sim não bloqueia, e mesmo assim é acusada numa linha."""
+    if finding["severity"] == "low" and finding.get("blocking_said"):
+        return "%s: Baixa com bloqueante sim não bloqueia" % finding["id"]
+    return None
+
+
 def blocking_problem(finding):
-    """Bloqueante em open ou fixed, ou sem estado, não fecha. verified, false e deferred não travam por isto."""
+    """Bloqueante em open ou fixed, ou sem estado, não fecha. verified fecha. deferred e false passam por release_problem."""
     if finding["state_raw"] or not finding["blocking"]:
         return None
     if finding["state"] == "fixed":
@@ -228,8 +313,28 @@ def blocking_problem(finding):
     return None
 
 
-def finding_problems(finding):
-    return [msg for msg in (severity_problem(finding), state_problem(finding), blocking_problem(finding)) if msg]
+def release_problem(finding, issue_exists):
+    """Bloqueante em deferred ou false só fecha com aceite de Anderson e issue existente."""
+    if not finding["blocking"] or finding["state"] not in ("deferred", "false"):
+        return None
+    if finding.get("acceptance") == "Anderson" and issue_exists:
+        return None
+    return "%s: bloqueante em %s sem aceite de Anderson e issue existente" % (finding["id"], finding["state"])
+
+
+def finding_problems(finding, issue_exists=False):
+    return [msg for msg in (
+        severity_problem(finding), state_problem(finding), blocking_field_problem(finding),
+        low_blocking_problem(finding), blocking_problem(finding), release_problem(finding, issue_exists),
+    ) if msg]
+
+
+def issue_on_disk(root, finding, read_note):
+    slug = finding.get("issue")
+    if not slug:
+        return False
+    path = os.path.join(root, "work", "issues", slug + ".md")
+    return read_note(root, path) is not None
 
 
 def mirror(pl, findings, warn=None):
@@ -253,8 +358,8 @@ def append_review_event(manifest, event, round_n, timestamp, tokens=None):
     """Acrescenta um evento. `tokens` null é válido e não é recusado."""
     if event not in REVIEW_EVENTS:
         raise ValueError("evento de revisão desconhecido: %s" % event)
-    if tokens is not None and not isinstance(tokens, int):
-        raise ValueError("tokens é um inteiro ou null")
+    if tokens is not None and (type(tokens) is not int or tokens < 0):
+        raise ValueError("tokens é null ou um inteiro maior ou igual a zero")
     row = {"event": event, "timestamp": timestamp, "round": round_n, "tokens": tokens}
     manifest.setdefault("review_log", []).append(row)
     return row

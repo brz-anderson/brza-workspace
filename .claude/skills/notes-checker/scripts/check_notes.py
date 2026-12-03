@@ -10,7 +10,8 @@ Confere a forma das notas contra a norma do work/README.md e do plans/README.md.
          plano, issue ou decisão aberta de DESCRIPTION_FROM em diante sem o campo `description`, que o índice da master
          (`.brza/index.jsonl`) guarda; a nota anterior entra no índice com o H1 e não é cobrada
   aviso  o mesmo campo ausente em nota sem data nenhuma; type redundante; tag fora do vocabulário; achado de um parecer
-         de work/reviews/ sem **Evidência:**; nota de work/ que linka um plano aberto e falta na seção de ponteiro dele
+         de work/reviews/ sem **Evidência:**, sem estado, verificado sem evidência ou corrigido sem sha; nota de work/
+         que linka um plano aberto e falta na seção de ponteiro dele
 
 Só biblioteca padrão (e o git, para as branches workstream/*). Não altera nada. Sai com 1 se houver erro, 2 se não
 achar as notas.
@@ -492,6 +493,57 @@ def resolves_md_link(path_part, src_full, full_paths, workstreams=None):
             or bool(workstreams and workstreams.has(target_full)))
 
 
+def review_finding_blocks(text):
+    """Cada `### A<n>` e o corpo até o próximo título. Cerca de código não abre achado; o texto dentro dela permanece."""
+    blocks, current, buf, fenced = [], None, [], False
+    for line in text.split("\n") + ["## fim"]:
+        if FENCE.match(line.strip()):
+            fenced = not fenced
+            if current is not None:
+                buf.append(line)
+            continue
+        if fenced:
+            if current is not None:
+                buf.append(line)
+            continue
+        if line.startswith("#"):
+            if current:
+                blocks.append((current, "\n".join(buf)))
+            current, buf = None, []
+            match = re.match(r"^### (A\d+)\b", line)
+            if match:
+                current = match.group(1)
+                buf = [line]
+        elif current is not None:
+            buf.append(line)
+    return blocks
+
+
+def _state_word(body):
+    match = re.search(r"(?:estado|state)\s*:\s*([^\s·,;]+)", body, re.I)
+    return match.group(1) if match else None
+
+
+def _has_sha(body):
+    return re.search(r"(?<!\w)(?=[0-9a-f]*\d)[0-9a-f]{7,40}(?!\w)", body) is not None
+
+
+def finding_shape(text):
+    """Avisos de estado, evidência e sha. O token de estado entra inteiro."""
+    found = []
+    for aid, body in review_finding_blocks(text):
+        word = _state_word(body)
+        if word is None:
+            found.append(("finding-without-state", aid))
+            continue
+        token = word.lower()
+        if token in ("verified", "verificado") and "**Evidência:**" not in body:
+            found.append(("verified-without-evidence", aid))
+        if token in ("fixed", "corrigido") and not _has_sha(body):
+            found.append(("fixed-without-sha", aid))
+    return found
+
+
 def findings_without_evidence(text):
     """Os A<n> de um parecer de work/reviews/ sem `**Evidência:**`, que a forma do achado exige (plan-runner, references/conduct.md)."""
     missing, finding, proven = [], None, False
@@ -754,6 +806,8 @@ def check(root):
         if genre == "review":
             for finding in findings_without_evidence(text):
                 warnings.append(("finding-without-evidence", rel, finding))
+            for rule, finding in finding_shape(text):
+                warnings.append((rule, rel, finding))
         if genre == "plan" and rel.endswith("-plan.md") and status in OPEN_STATUSES:
             open_plans.append((rel, src_full, fm, text))
 

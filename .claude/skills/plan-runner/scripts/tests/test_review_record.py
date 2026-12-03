@@ -80,6 +80,30 @@ class Formats(Base):
         result = close_check.check(path)
         self.assertTrue(result["clean"], self.details(result))
 
+    def test_heading_arrow_does_not_shadow_the_quote_destination(self):
+        text = """# REV-910: seta no título
+
+### A1 — O caminho `parado` → `close` → `open`
+
+> bug · importante · confiança 90 · → falso
+
+**Por que é falso:** o passo reabre.
+
+**Evidência:** `a.py:1`
+
+### A2 — Título → descartado, por custo
+
+> lacuna · Baixa · bloqueante: não · confiança 90 · estado: deferred
+
+**Evidência:** `a.py:2`
+"""
+        findings = {f["heading"]: f for f in review_record.parse_review(text, "REV-910")}
+        self.assertEqual(findings["A1"]["destination"], "falso")
+        self.assertEqual(findings["A1"]["state"], "false")
+        self.assertNotIn("close", findings["A1"]["destination"])
+        self.assertEqual(findings["A2"]["destination"], "descartado, por custo")
+        self.assertEqual(findings["A2"]["state"], "deferred")
+
     def test_old_format_maps_importante_and_sugestao(self):
         root, path = self.plant("REV-902", "REV-902-antigo.md")
         result = close_check.check(path)

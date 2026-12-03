@@ -113,13 +113,15 @@ def parse_block(rev_id, aid, heading_rest, block):
         if re.match(r"^#{1,4}\s", line):
             break
     dest = None
-    heading_match = RE_DEST.search(heading_rest or "")
-    if heading_match:
-        dest = heading_match.group(1).strip()
-    elif quote:
+    # A seta no título é prosa. O destino é o da citação, quando ela traz uma.
+    if quote:
         quote_match = RE_DEST.search(quote)
         if quote_match:
             dest = quote_match.group(1).strip()
+    if dest is None:
+        heading_match = RE_DEST.search(heading_rest or "")
+        if heading_match:
+            dest = heading_match.group(1).strip()
     token = None
     severity = None
     legacy = None

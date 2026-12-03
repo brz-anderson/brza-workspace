@@ -17,7 +17,8 @@ Branch `builder/plan-runner-review-loop-e1`, a partir de `workstream/playground`
 - Cada achado do parecer ganha `id`, `severity` (`high`, `medium`, `low`, exibidos como Alta, Média e Baixa), `blocking`, `confidence`, `destination`, `state` (`open`, `fixed`, `verified`, `false`, `deferred`) e `round`. O estado fica no parecer e é espelhado em `findings` no `execution.json`.
 - `review_log` guarda `review_requested`, `review_verdict`, `finding_state_changed` e `round_closed`, cada um com `timestamp`, `round` e `tokens`. `tokens` fica null até o runtime informar o consumo, e esse null não trava.
 - O mapa lê o parecer antigo sem reescrevê-lo: `importante` vira Alta não bloqueante e `sugestão` vira Baixa. Gravidade ausente ou desconhecida, no formato novo ou no antigo, recusa o fechamento numa linha e não vira Baixa. Achado bloqueante em `open` ou `fixed`, ou sem estado, não fecha até `verified`.
-- `work/reviews/REV-026*` e `work/reviews/REV-027*` não foram reescritos. No plano real, o item 2 do fechamento continua com as mesmas três linhas de destino desconhecido de antes (`REV-027/A2`, `REV-027/A11`, `REV-027/A30`) e nenhuma linha nova de gravidade ou de bloqueio.
+- `work/reviews/REV-026*` e `work/reviews/REV-027*` não foram reescritos. Nenhuma linha nova de gravidade ou de bloqueio aparece neles.
+- A seta no título não cobre o destino da citação. Quando a citação traz `→`, esse é o destino, e `→ falso` vira `state: false`. Sem seta na citação, vale a do título. `REV-027/A2` e `REV-027/A30` deixam de falhar por isso. `REV-027/A11` continua com o destino `issue (já existia antes do P11)`, que o checador não reconhece.
 
 ## Mapa de nomes
 

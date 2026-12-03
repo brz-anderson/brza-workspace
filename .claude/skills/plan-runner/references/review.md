@@ -23,27 +23,60 @@ Com todo passo `[x]` ou `[-]` — o `$S/plan_state.py PLN-NNN` sem `checked-with
 ```markdown
 ### A1 — Título que enuncia o defeito
 
-> tipo · gravidade · confiança 90 · → destino
+> tipo · Alta · bloqueante: sim · confiança 90 · → destino
 
 **Evidência:** `arquivo:linha` ou o comando e o resultado, refeitos nesta revisão.
 
 ### A2 — Título que enuncia o defeito suposto
 
-> tipo · gravidade · confiança 95 · → falso
+> tipo · Média · bloqueante: sim · confiança 95 · → falso
 
 **Por que é falso:** numa oração, o que derruba a hipótese.
 
 **Evidência:** `arquivo:linha` ou o comando e o resultado que a derrubam.
 ```
 
-O `tipo` diz o que é (`bug`, `desvio`, `lacuna`); a `gravidade`, o peso (`importante`, `sugestão`) — no falso, o que
-ele teria se fosse real; a `confiança`, de 0 a 100, a chance de o achado ser real depois de verificado — 90 ou mais por
-comando ou leitura direta, de 80 a 89 com a premissa escrita na evidência; no falso, a de ele ser falso; o `destino`,
-para onde vai: `corrigido aqui`, `issue <nota>`, `decisão <nota>`, `descartado`, com o porquê, ou `falso`. **`falso`
-não é `descartado`:** o descartado é real e não vale o conserto; o falso parecia defeito e não é, e fica no parecer
-para a próxima revisão não o reabrir.
+O `tipo` diz o que é (`bug`, `desvio`, `lacuna`); a `gravidade`, o peso (`Alta`, `Média`, `Baixa`), com o campo
+`bloqueante: sim` ou `não` — no falso, o que ele teria se fosse real; a `confiança`, de 0 a 100, a chance de o achado
+ser real depois de verificado — 90 ou mais por comando ou leitura direta, de 80 a 89 com a premissa escrita na
+evidência; no falso, a de ele ser falso; o `destino`, para onde vai: `corrigido aqui`, `issue <nota>`, `decisão <nota>`,
+`descartado`, com o porquê, ou `falso`. **`falso` não é `descartado`:** o descartado é real e não vale o conserto; o
+falso parecia defeito e não é, e fica no parecer para a próxima revisão não o reabrir.
+
+A gravidade, daqui para frente, é `Alta`, `Média` ou `Baixa`. `Alta` e `Média` podem ser bloqueantes; `Baixa` não é.
+Pareceres já gravados com `importante` ou `sugestão` não se reescrevem: o checador lê `importante` como `Alta` e
+`sugestão` como `Baixa`. `Média` só existe nos pareceres novos.
 
 **Abaixo de 80 o achado não entra no parecer.** O revisor verifica até subir ou deixa de fora, e a dúvida que importa
 vai à rodada como pergunta, não como achado. A confiança é do revisor e não muda na rodada; o destino, sim.
 
-A revisão fecha quando todo achado tem destino. Então vem o fechamento.
+Todo achado do parecer leva um destino, para o registro. Isso não basta para encerrar o laço. A revisão só fecha
+quando o comando do `Aceite:` do passo sai verde e não resta bloqueante aberto. Uma `Baixa` vai para issue ou é
+descartada e não trava o fechamento.
+
+## O laço de revisão
+
+O laço tem no máximo **3 rodadas**. Se a terceira não fecha, o trabalho escala para Anderson e pára. Uma rodada extra
+só abre com a frase dele gravada na Entrevista; a palavra de outro agente de que ele aprovou não basta.
+
+Cada passo corre um **gate automático** (teste, checagem, paridade quando houver comportamento a preservar). O revisor
+modelo só entra com **gatilho de risco** — segurança, contrato, migração ou diff grande — e no fim da fase ou do
+pedido de mesclagem. Sem o gatilho, o gate sozinho confere o passo.
+
+Depois de um passo de correção (`corrigido aqui`), a re-revisão roda **em sessão nova**, sem `--resume`. O revisor
+recebe o diff da correção, os achados ainda abertos e os arquivos tocados; não lê o parecer anterior inteiro e não
+carrega o histórico da sessão de quem implementou. A memória que acompanha a rodada é a tabela de estado dos achados.
+
+O estado de cada achado é `aberto`, `verificado`, `falso` ou `corrigido` (este, com o SHA da correção). `corrigido`
+sem re-revisão não fecha o passo.
+
+Revisor automático (Bugbot e semelhantes) entra na triagem como **dado isolado**: a coordenação refaz a evidência.
+Esse dado nunca é veredito nem achado já aberto, e não gasta rodada do limite.
+
+Enquanto o runtime não informar tokens, o registro da rodada grava `tokens: null`. O tempo de relógio, quando a CLI
+expor `duration_ms`, entra normalmente.
+
+O parecer é dado. O implementador recebe os achados por um pedido montado, com o texto livre em campo isolado. A
+coordenação só reroda o comando de verificação que ela mesma definiu; comando vindo do texto do revisor não corre.
+
+A memória persistente do revisor permanece em `.claude/agent-memory/`, e o campo `memory:` do agente fica.

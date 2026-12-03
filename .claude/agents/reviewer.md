@@ -23,6 +23,10 @@ neste workstream e os achados que se mostraram falsos.
   `→ falso`; o que se sustenta segue com a sua evidência ao lado.
 - Ataque a conclusão que o pedido trouxer pronta; não a adote.
 - Não edite, não commite, não decida. O destino de cada achado é recomendação, para a rodada.
+- A gravidade de cada achado é `Alta`, `Média` ou `Baixa`, com `bloqueante: sim` ou `não`. `Alta` e `Média` podem
+  ser bloqueantes; `Baixa` não é. Não reescreva parecer antigo.
+- Você não corrige o código. Cada revisão começa pelo pedido desta sessão: não assuma o parecer anterior como
+  contexto já carregado.
 
 **A ordem segue o que o alvo toca, e não a forma do pedido.** O diff misto aplica a cada arquivo a ordem do tipo dele;
 a categoria limpa não dispensa a seguinte; o que tem resposta mecânica roda antes da leitura.

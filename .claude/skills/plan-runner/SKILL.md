@@ -56,7 +56,7 @@ perguntas", "Quem pergunta e grava é a sessão principal"); esta skill não a r
 | esperar o executor, ler a evidência, fechar a sessão | `$S/executor.py wait\|evidence\|close\|status PLN-NNN …` |
 | o painel do plano | sai sozinho dos scripts que mudam o estado; à mão, `$S/plan_panel.py publish PLN-NNN` |
 | o que dizer no chat | `references/narration.md` |
-| pedir a revisão, a forma do achado | `references/review.md` |
+| pedir a revisão, o laço e a forma do achado | `references/review.md` |
 | fechar | `references/close.md`; `$S/close_check.py PLN-NNN` |
 | conferir as notas, mover o plano | `../notes-checker/SKILL.md` |
 
@@ -177,8 +177,8 @@ O resto do detalhe — o pedido, a devolução, a tabela lado a lado — está e
 | **Abrir → entrevistar → planejar**            | Trabalho novo, ou plano parado antes dos Passos          | `references/open-and-plan.md`                          |
 | **Desenhar**                                  | O gatilho do Desenho vale                                | `references/design.md`, `references/consultants.md`    |
 | **Conduzir** (retomar, executar por sessão)   | "Continuar", "execute o P3", "onde parou?"               | `references/conduct.md`, `references/step-request.md`  |
-| **Pedir a revisão**                           | Todo passo `[x]` ou `[-]`                                | `references/review.md`                                 |
-| **Fechar**                                    | Todo passo feito e todo achado com destino               | `references/close.md`                                  |
+| **Pedir a revisão**                           | Gate em todo passo; revisor modelo no gatilho de risco ou no fim | `references/review.md`                                 |
+| **Fechar**                                    | Gate verde e nenhum bloqueante aberto                    | `references/close.md`                                  |
 
 Leia `references/narration.md` antes de abrir o primeiro executor: é ela que diz o que Anderson vê no chat enquanto as
 sessões rodam.
@@ -204,6 +204,13 @@ um desvio `X`, registrado.
 o `executor.py open` só roda depois do pedido daquele passo.
 
 **Quem recomenda não decide.** Nem esta skill, nem o consultor, nem o executor escolhem entre alternativas.
+
+**O laço de revisão tem no máximo 3 rodadas**; depois, escala para Anderson. Rodada extra só com a frase dele na
+Entrevista. O gate automático corre em todo passo; o revisor modelo só entra com gatilho de risco (segurança,
+contrato, migração, diff grande) ou no fim da fase. A re-revisão é sessão nova, sem `--resume`. A gravidade é
+Alta, Média ou Baixa, com o campo bloqueante; parecer antigo com `importante` ou `sugestão` se lê pelo mapa, e não
+se reescreve. Revisor automático é dado isolado na triagem, nunca veredito, e não gasta rodada. Sem tokens no
+runtime, o registro grava `tokens: null`. A memória do revisor permanece em `.claude/agent-memory/`.
 
 **A narração e o painel saem dos scripts, não da memória.** A linha de chegada, a tabela de abertura e a linha
 `::orca-visual` do painel são o que os scripts imprimem, coladas como estão; a hora sai de `date '+%H:%M:%S'`.

@@ -44,6 +44,13 @@ não autoriza o P4.
 5. **O commit.** No passo por sessão, o pedido diz o que o executor commita (`references/step-request.md`, "Regras");
    merge e push sempre pedem confirmação de Anderson. No passo da coordenação, proponha o commit com o repositório
    verde e commite só com confirmação.
+6. **O gate e a revisão.** Todo passo corre o gate automático do aceite (teste, checagem, paridade quando couber)
+   antes de fechar. O revisor modelo só entra com gatilho de risco — segurança, contrato, migração ou diff grande —
+   ou no fim da fase ou do pedido de mesclagem. Sem o gatilho, o passo fecha com o gate verde e sem bloqueante
+   aberto. O detalhe do laço, do limite de rodadas e da re-revisão está em `references/review.md`.
+7. **A correção volta à revisão em sessão nova.** Achado com destino `corrigido aqui` vira passo de correção; a
+   re-revisão abre outra sessão, sem `--resume`, e não retoma o mesmo revisor. O passo não fecha só com o `[x]` da
+   correção.
 
 ## O ciclo do executor
 
@@ -90,7 +97,8 @@ open → (wait → evento)* → evidence → evidence --apply → close
      `cobre:` acumulado no worklog. `open` também reabre o passo com `[ ]` pendente; sem pendente, `open` e `send` não o
      reabrem.
 5. **Fechar.** `$S/executor.py close PLN-NNN P<n>` pede o encerramento e confere o aceite (`--wait-settled 180`).
-   `closing` não é fechado. `--keep-open` mantém a sessão para Anderson consultar.
+   `closing` não é fechado. `--keep-open` mantém a sessão para Anderson consultar. O passo com revisão modelo
+   pendente não fecha: falta o veredito em sessão nova, ou o gate ainda não está verde.
 
 **Executores em paralelo** — dois passos independentes pedidos juntos — abrem um a um e esperam juntos
 (`wait PLN-NNN P3 P5`). No mesmo worktree, eles não commitam no workspace: a coordenação commita os caminhos de cada passo

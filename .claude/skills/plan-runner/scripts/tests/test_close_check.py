@@ -7,6 +7,7 @@ from contextlib import redirect_stderr, redirect_stdout
 
 import _paths  # noqa: F401
 import close_check
+import plan_panel
 from mini import DESIGN, ROUND1, step, plan
 
 EV = "`brza-workspace@a1b2c3d` · `python3 -m unittest` → 12 OK"
@@ -160,6 +161,63 @@ class Items(Base):
         not_ = absent + "A meta não foi cumprida: o P9 ficou de fora.\n"
         r, _ = self.check(plan(DONE_STATE, ROUND1, fm=FM_CLOSED, extra=not_), design=DESIGN)
         self.assertEqual(self.res(r)[6], "ok")
+
+    def test_legacy_manifest_name_blocks_close_in_one_line(self):
+        r, path = self.check(plan(DONE_STATE, ROUND1, fm=FM_CLOSED), design=DESIGN)
+        self.assertTrue(r["clean"])
+        self.assertEqual(r["legacy_manifests"], [])
+        root = os.path.dirname(os.path.dirname(os.path.dirname(path)))
+        folder = os.path.join(root, ".sessions", "pln-900")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "execucao.json"), "w", encoding="utf-8") as f:
+            f.write("{}\n")
+        r = close_check.check(path)
+        self.assertFalse(r["clean"])
+        self.assertEqual(r["legacy_manifests"], [os.path.join(".sessions", "pln-900", "execucao.json")])
+        line = plan_panel.legacy_line(r["legacy_manifests"][0])
+        self.assertNotIn("\n", line)
+        self.assertIn("execucao.json", line)
+        rc, out, _ = self.cli(path)
+        self.assertEqual(rc, 1)
+        self.assertEqual(sum(1 for ln in out.splitlines() if "execucao.json" in ln), 1)
+
+    def test_reading_only_the_old_name_warns_once_and_keeps_it(self):
+        _, path = self.check(plan(DONE_STATE, ROUND1, fm=FM_CLOSED), design=DESIGN)
+        root = os.path.dirname(os.path.dirname(os.path.dirname(path)))
+        folder = os.path.join(root, ".sessions", "pln-900")
+        os.makedirs(folder)
+        payload = {"plan": "PLN-900", "steps": {"P1": {"state": "aberto", "session": "pln900-p1"}}}
+        old = os.path.join(folder, "execucao.json")
+        with open(old, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        err = io.StringIO()
+        with redirect_stderr(err):
+            data = plan_panel.load_manifest(root, "PLN-900")
+        text = err.getvalue()
+        self.assertEqual(text.count("\n"), 1)
+        self.assertTrue(text.startswith("aviso:"))
+        self.assertIn("execucao.json", text)
+        self.assertIn("execution.json", text)
+        self.assertEqual(data["steps"]["P1"]["session"], "pln900-p1")
+        self.assertTrue(os.path.isfile(old))
+        new = plan_panel.manifest_path(root, "PLN-900")
+        self.assertTrue(os.path.isfile(new))
+        with open(new, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["steps"]["P1"]["state"], "aberto")
+        err2 = io.StringIO()
+        with redirect_stderr(err2):
+            again = plan_panel.load_manifest(root, "PLN-900")
+        self.assertEqual(err2.getvalue(), "")
+        self.assertEqual(again["steps"]["P1"]["session"], "pln900-p1")
+        with open(new, "w", encoding="utf-8") as f:
+            json.dump({"plan": "PLN-900", "mark": "new"}, f)
+        with open(old, "w", encoding="utf-8") as f:
+            json.dump({"plan": "PLN-900", "mark": "old"}, f)
+        err3 = io.StringIO()
+        with redirect_stderr(err3):
+            chosen = plan_panel.load_manifest(root, "PLN-900")
+        self.assertEqual(err3.getvalue(), "")
+        self.assertEqual(chosen["mark"], "new")
 
 
 class Cli(Base):

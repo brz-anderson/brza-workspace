@@ -39,6 +39,8 @@ from skillkit.visual import PublishError, render_png, save_visual  # noqa: E402,
 
 LIVE_FLAGS = ("aberto", "em-curso", "bloqueado")
 ABSENT = "sem medição"
+MANIFEST_NAME = "execution.json"
+LEGACY_MANIFEST_NAME = "execucao.json"
 
 
 def folder_sessions(root, plan_id):
@@ -46,7 +48,61 @@ def folder_sessions(root, plan_id):
 
 
 def manifest_path(root, plan_id):
-    return os.path.join(folder_sessions(root, plan_id), "execucao.json")
+    return os.path.join(folder_sessions(root, plan_id), MANIFEST_NAME)
+
+
+def legacy_manifest_path(root, plan_id):
+    return os.path.join(folder_sessions(root, plan_id), LEGACY_MANIFEST_NAME)
+
+
+def legacy_line(rel):
+    """Uma linha: o nome antigo ainda está no disco, e o fallback só sai quando nenhum restar."""
+    return "%s: nome antigo; o fallback sai quando nenhum .sessions/*/ tiver %s" % (rel, LEGACY_MANIFEST_NAME)
+
+
+def legacy_manifests(root):
+    """Caminhos relativos de cada `.sessions/*/execucao.json` ainda no disco."""
+    base = os.path.join(root, ".sessions")
+    if not os.path.isdir(base):
+        return []
+    found = []
+    for name in sorted(os.listdir(base)):
+        old = os.path.join(base, name, LEGACY_MANIFEST_NAME)
+        if os.path.isfile(old):
+            found.append(os.path.relpath(old, root))
+    return found
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def load_manifest(root, plan_id, warn=None):
+    """Lê `execution.json`. Se só existir o nome antigo, avisa numa linha e grava o nome novo.
+
+    O arquivo antigo permanece. O fallback de leitura sai quando `legacy_manifests` não achar mais nenhum,
+    e o checador acusa cada um que ainda estiver no disco.
+    """
+    path = manifest_path(root, plan_id)
+    if os.path.isfile(path):
+        return read_json(path)
+    old = legacy_manifest_path(root, plan_id)
+    if not os.path.isfile(old):
+        return {}
+    data = read_json(old)
+    line = "aviso: lendo o nome antigo %s; o conteúdo foi gravado em %s" % (
+        os.path.relpath(old, root), MANIFEST_NAME)
+    if warn is not None:
+        warn(line)
+    else:
+        print(line, file=sys.stderr)
+    write_json(path, data if isinstance(data, dict) else {})
+    return data if isinstance(data, dict) else {}
 
 
 def read_json(path):
@@ -120,7 +176,7 @@ def collect(plan, *, at=None, list_json=None, measurements=None, sessions=None, 
     pl = plan_md.load(plan)
     now = clock_now(at)
     overview = plan_state.state(pl)
-    man = read_json(manifest_path(pl.root, pl.id))
+    man = load_manifest(pl.root, pl.id)
     steps_m = man.get("steps") or {}
     mpath = measurements or _find(pl.root, ".measurements/measurements.jsonl")
     spath = sessions or sessions_map.map_file(pl.root)

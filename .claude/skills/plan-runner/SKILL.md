@@ -62,7 +62,10 @@ perguntas", "Quem pergunta e grava é a sessão principal"); esta skill não a r
 
 **Convenção dos comandos:** da raiz do worktree, `python3 -I .claude/skills/plan-runner/scripts/<script>.py`; `$S` é só
 abreviação nesta skill, e o comando se escreve por extenso (no zsh, a variável com espaço não se divide e falha). O plano se resolve pelo `PLN-NNN` (`plans/PLN-NNN-*/PLN-NNN-plan.md`, junto do `-interview` e dos `-design` quando
-dividido) ou pelo caminho. O estado da execução é `.sessions/pln-nnn/execucao.json`, fora do git; a identidade das
+dividido) ou pelo caminho. O estado da execução é `.sessions/pln-nnn/execution.json`, fora do git. O nome antigo
+`execucao.json` ainda é lido, e só enquanto existir: se apenas ele estiver na pasta do plano, a leitura avisa numa
+linha e grava `execution.json`, sem apagar o antigo. O fallback sai quando nenhum `.sessions/*/` tiver o nome antigo;
+enquanto algum restar, o `close_check.py` e o `plan_state.py` acusam o caminho, numa linha. A identidade das
 sessões (Dispatch, Run, id do provedor) é a do `.sessions/sessions.jsonl` da raiz comum, que o `brza sessions` mantém.
 O código de sessão, medição e visual é o de `.claude/scripts/skillkit/`, o mesmo da `meeting-runner`.
 

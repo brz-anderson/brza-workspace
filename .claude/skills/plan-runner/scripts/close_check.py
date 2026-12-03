@@ -24,6 +24,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import plan_md  # noqa: E402
+import plan_panel  # noqa: E402
 import plan_state  # noqa: E402
 
 RE_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
@@ -226,7 +227,9 @@ def check(plan):
     overview = plan_state.state(pl)
     res = {1: item1(pl, overview), 2: item2(pl), 3: item3(pl), 4: item4(pl), 5: item5(pl), 6: item6(pl)}
     item_list = [{"item": n, "title": t, "result": res[n][0], "detail": res[n][1]} for n, t in ITEM_LIST]
-    return {"plan": pl.id, "items": item_list, "clean": not any(i["result"] == "falta" for i in item_list)}
+    legacy = plan_panel.legacy_manifests(pl.root)
+    clean = not any(i["result"] == "falta" for i in item_list) and not legacy
+    return {"plan": pl.id, "items": item_list, "legacy_manifests": legacy, "clean": clean}
 
 
 def screen(r):
@@ -235,6 +238,8 @@ def screen(r):
         ls.append("%d. %-6s %s" % (i["item"], i["result"], i["title"]))
         for d in i["detail"]:
             ls.append("     - %s" % d)
+    for rel in r.get("legacy_manifests") or []:
+        ls.append(plan_panel.legacy_line(rel))
     ls.append("fechamento: %s" % ("pode seguir" if r["clean"] else "trava, algum item falta"))
     return "\n".join(ls)
 

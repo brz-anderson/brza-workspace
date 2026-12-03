@@ -84,6 +84,18 @@ class Codes(Base):
         overview = self.state(plan(step("P1", estimate="5") , ROUND1), design=DESIGN)
         self.assertEqual(overview["problems"], [])
 
+    def test_legacy_manifest_name_is_an_error(self):
+        root, path = self.build(plan(step("P1", estimate="5"), ROUND1), design=DESIGN)
+        folder = os.path.join(root, ".sessions", "outro")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "execucao.json"), "w", encoding="utf-8") as f:
+            f.write('{"plan": "PLN-900"}\n')
+        overview = plan_state.state(path)
+        msgs = [p["msg"] for p in overview["problems"] if p["code"] == "legacy-manifest"]
+        self.assertEqual(len(msgs), 1)
+        self.assertNotIn("\n", msgs[0])
+        self.assertIn("execucao.json", msgs[0])
+
     def test_checked_without_evidence_without_evidence(self):
         overview = self.state(plan(step(checks="- [x] **1. A**", exe="1 h", estimate="5"), ROUND1, rest="0", exe="1"), design=DESIGN)
         self.assertIn("checked-without-evidence", code_list(overview))

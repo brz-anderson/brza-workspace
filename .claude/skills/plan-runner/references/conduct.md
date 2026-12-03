@@ -15,8 +15,10 @@ executor executa e escreve a evidência no worklog dele; a coordenação confere
    `step-cites-unknown-design`, `design-without-origin`, `origin-unknown-round`, `deviation-not-cited`, `duplicate-id`.
    Passo marcado sem evidência volta a ser pendente: diga isso a Anderson e grave a correção. As horas que não somam se
    corrigem com `--fix`, dito antes de rodar.
-2. **`$S/executor.py status PLN-NNN`**, se há `.sessions/pln-nnn/execucao.json`: o executor que ficou aberto, parado ou
-   bloqueado desde a última sessão. Executor `feito` sem evidência gravada vai ao `evidence` antes de qualquer passo novo.
+2. **`$S/executor.py status PLN-NNN`**, se há `.sessions/pln-nnn/execution.json` (ou ainda o nome antigo `execucao.json`):
+   o executor que ficou aberto, parado ou bloqueado desde a última sessão. A leitura do nome antigo avisa numa linha e
+   grava o nome novo; o arquivo antigo fica, e o checador o acusa até que nenhum `.sessions/*/` o tenha. Executor
+   `feito` sem evidência gravada vai ao `evidence` antes de qualquer passo novo.
 3. **Rode o checador** (`../notes-checker/scripts/check_notes.py`) e traga às seções de ponteiro as notas que ele avisa
    (`backlink-missing`).
 4. **Confira os pré-requisitos de novo.** Faltando, pare e diga o que falta.

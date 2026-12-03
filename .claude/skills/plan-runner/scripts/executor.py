@@ -11,7 +11,7 @@ Uso:
     executor.py close    PLN-NNN Pn [--keep-open | --stop] [--wait-settled SEG] [--no-panel]
     executor.py status   PLN-NNN [--json]
 
-O manifesto é `.sessions/pln-nnn/execucao.json` (na raiz do worktree do plano): por passo, a sessão, o runtime, o
+O manifesto é `.sessions/pln-nnn/execution.json` (na raiz do worktree do plano): por passo, a sessão, o runtime, o
 checkout, a branch, o pedido, o worklog, o marcador, o estado (`aberto` → `em-curso` → `feito` | `parado` | `bloqueado` |
 `falhou` → `evidencia-gravada` → `fechado`), os eventos, a evidência e a medição. O mapa de identidade (Dispatch, Run, id do
 provedor) continua só no `.sessions/sessions.jsonl` da raiz comum.
@@ -175,16 +175,20 @@ def session_name(plan_id, pid):
     return "pln%s-%s" % (n, pid.lower())
 
 
-def read_manifest(pl):
-    m = plan_panel.read_json(plan_panel.manifest_path(pl.root, pl.id))
+def read_manifest(pl, warn=None):
+    m = plan_panel.load_manifest(pl.root, pl.id, warn=warn)
     m.setdefault("plan", pl.id)
     m.setdefault("steps", {})
+    m.setdefault("findings", [])
+    m.setdefault("review_log", [])
     return m
 
 
 def write_manifest(pl, m):
     m["plan"] = pl.id
     m["plan_path"] = os.path.relpath(pl.path, pl.root)
+    m.setdefault("findings", [])
+    m.setdefault("review_log", [])
     path = plan_panel.manifest_path(pl.root, pl.id)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = "%s.%d.tmp" % (path, os.getpid())
@@ -357,7 +361,7 @@ def cmd_open(a, c):
         c.err("erro: o plano %s não tem o passo %s" % (pl.id, a.step))
         return 2
     pid, base = p.id, "%s-%s" % (pl.id.lower(), p.id.lower())
-    m = read_manifest(pl)
+    m = read_manifest(pl, c.err)
     prior = m["steps"].get(pid) or {}
     if prior.get("state") in LIVE_FLAGS and not a.dry_run:
         c.err("o passo %s já tem executor %s (%s): use `wait` ou `status`; `open` só reabre passo parado, falhado ou "
@@ -470,7 +474,7 @@ def cmd_send(a, c):
     except plan_md.PlanNotFound as e:
         c.err("erro: %s" % e)
         return 2
-    m = read_manifest(pl)
+    m = read_manifest(pl, c.err)
     pid = a.step.upper() if re.match(r"^p\d", a.step) else a.step
     e = m["steps"].get(pid)
     if not e:
@@ -544,7 +548,7 @@ def cmd_wait(a, c):
     except plan_md.PlanNotFound as e:
         c.err("erro: %s" % e)
         return 2
-    m = read_manifest(pl)
+    m = read_manifest(pl, c.err)
     pids = [x.upper() for x in a.steps] if a.steps else [k for k, v in m["steps"].items() if v.get("state") in LIVE_FLAGS]
     missing_ids = [x for x in pids if x not in m["steps"]]
     if missing_ids or not pids:
@@ -869,7 +873,7 @@ def cmd_evidence(a, c):
     except plan_md.PlanNotFound as e:
         c.err("erro: %s" % e)
         return 2
-    m = read_manifest(pl)
+    m = read_manifest(pl, c.err)
     pid = a.step.upper()
     e = m["steps"].get(pid)
     if not e:
@@ -990,7 +994,7 @@ def cmd_close(a, c):
     except plan_md.PlanNotFound as e:
         c.err("erro: %s" % e)
         return 2
-    m = read_manifest(pl)
+    m = read_manifest(pl, c.err)
     pid = a.step.upper()
     e = m["steps"].get(pid)
     if not e:
@@ -1055,7 +1059,7 @@ def cmd_status(a, c):
     except plan_md.PlanNotFound as e:
         c.err("erro: %s" % e)
         return 2
-    m = read_manifest(pl)
+    m = read_manifest(pl, c.err)
     if not m["steps"]:
         c.out("%s · sem executor aberto" % pl.id)
         return 0

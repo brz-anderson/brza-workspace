@@ -13,7 +13,7 @@ Uso:
 
 Códigos de problema (`level` `erro`, salvo o marcado): checked-without-evidence, checked-without-executed,
 hours-mismatch, step-without-design, step-cites-unknown-design, design-without-origin, origin-unknown-round,
-deviation-not-cited (aviso), duplicate-id, hours-unreadable (aviso).
+deviation-not-cited (aviso), duplicate-id, hours-unreadable (aviso), legacy-manifest.
 
 Saída: 0 limpo, 1 com problema, 2 uso ou plano que não existe.
 
@@ -177,6 +177,9 @@ def problems(plan):
             elif abs(v - total[k]) > TOL:
                 add("hours-mismatch", "frontmatter:" + k,
                     "%s no frontmatter é %s e a soma dos passos dá %s" % (k, plan_md.format_hours(v), plan_md.format_hours(total[k])))
+    import plan_panel
+    for rel in plan_panel.legacy_manifests(plan.root):
+        add("legacy-manifest", rel, plan_panel.legacy_line(rel))
     return output
 
 

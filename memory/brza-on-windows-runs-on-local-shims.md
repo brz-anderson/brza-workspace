@@ -14,4 +14,6 @@ calados) e `~/.brza/winshim/fcntl.py` (o `flock` do `brza-sessions` sobre o `msv
 
 **How to apply:** falta de `.measurements/`, hook que não roda ou `brza` que some neste Windows: confira primeiro os
 shims. O `brza sessions` abre o worker, mas não dá o título nem confirma o `--wait`; confira pelo
-`orca orchestration worker-list`. Quando o núcleo cobrir o Windows, os shims saem e esta memória também.
+`orca orchestration worker-list`. No `brza note commit` com worklog, dê o diretório `work/worklogs`, e não o
+arquivo: com o caminho do arquivo, o marco da tarefa não sai (issue:brza-note-no-windows-perde-o-marco-da-tarefa).
+O `brza sync` e o `summarize_measurements.py` pedem `PYTHONUTF8=1`; o `brza note commit` cai com ela. Quando o núcleo cobrir o Windows, os shims saem e esta memória também.

@@ -59,6 +59,11 @@ else:
     session = f"sess-{n}"
     result = "pronto"
     duration = 40
+chat_dir = home / ".config" / "cursor" / "chats" / "bucket" / session
+chat_dir.mkdir(parents=True, exist_ok=True)
+marker = chat_dir / "agent.json"
+if not marker.exists():
+    marker.write_text("agent")
 is_error = bool(applies and behavior == "error")
 print(json.dumps({
     "type": "result",

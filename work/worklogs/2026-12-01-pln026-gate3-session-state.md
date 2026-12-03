@@ -377,6 +377,110 @@ No `brza-studio`, a busca não devolveu linha.
 
 Não abri issue. Continuam como follow-up a meeting-runner, que precisa capturar a recusa, e o `_safe_name`, que junta "Ana Paula" e "Ana-Paula" no mesmo home.
 
+## Rodada 5
+
+Partiu de `fd94a6f520859db85b336b755b4cc55611657f0d`. A ponta nova é `4365fb69330764e25ce0e53a9c19f7489d16f5ab`. O commit do meio é `44e94fa2c9841d40c38f2bd263e666a5679a69c1`. Autor e committer dos dois: Bob The Builder `<bob@brza.dev>`. Sem `--force` e sem merge. A `master` do workflow continua `dc81199155ba96fcb015b2e9841cba85c34cd969`.
+
+### Triagem
+
+| Severidade | O que entrou | Partida | Ponta |
+| :--------- | :----------- | :------ | :---- |
+| Alta | no `send`, sem o diretório `.config/cursor/chats/<bucket>/<sid>`, a recusa é uma linha, o `session_id` sai do `persona.json` e o agent não sobe. O cenário da sessão parada além do TTL, apagada como órfã por outra persona, cai nesse mesmo caminho | `fd94a6f` | `44e94fa` |
+| Média | o mínimo de `BRZA_CLOUD_ORPHAN_TTL` sobe de 60 s para 1 h. O máximo segue 7 d e o padrão segue 24 h | `fd94a6f` | `44e94fa` |
+| Baixa | `BRZA_CLOUD_ORPHAN_TTL=abc` deixa de sair como traceback: `select_runtime` entrou no `try` de `main` | `fd94a6f` | `4365fb6` |
+| Baixa | `cloud-runtime-locks/` nasce em `0700`. Diretório frouxo ou symlink recusa e não é corrigido. O arquivo de lock abre com `O_NOFOLLOW`. `LOCK_DIR_REFUSED` sobe na varredura da órfã; `LOCK_IN_USE` e flock ocupado continuam pulando aquele home | `fd94a6f` | `44e94fa` |
+| Baixa | o título da sessão aberta por `brza sessions` passa a ser lido e escrito em UTF-8. Um título já gravado em mojibake não é reescrito | `fd94a6f` | `4365fb6` |
+
+O `close` espera o flock do outro processo. Outra instância deste processo, que já tem o lock, recusa com `LOCK_IN_USE` em vez de limpar o home.
+
+L1 é o `close` que pula `_acquire_home_lock`, ou solta o flock antes da limpeza, e por isso apaga arquivo de um turno que ainda corre. O teste que mata isso sobe um processo com o turno seguro e outro que chama `close`: o segundo não termina enquanto o primeiro segura o lock, e `session-state` e `repo.json` continuam. Quando o primeiro solta, o `close` limpa os dois.
+
+L2 é `_acquire_home_lock` voltando, em vez de recusar, quando este processo já tem o lock. Um segundo `close` no mesmo processo apagaria os arquivos. O teste segura o lock, chama o segundo `close` e exige `LOCK_IN_USE` com `session-state` e `repo.json` intactos.
+
+### O título
+
+O título que o Orca mostrou, `Mudar o nÃºcleo comum (core/) do brza-workflow para que o Retomar de um plano...`, é a primeira linha do spec. O app corta em 80 caracteres e põe `...` nos 3 finais. Sem o `...`, a frase tem 77 caracteres: o corte aconteceu depois que `ú` já tinha virado `Ãº`. O `persona.json` não guarda título. Ele já era gravado em UTF-8.
+
+O prompt, o arquivo de envio, o mapa de sessões, o JSON de recuperação, o JSON de sessão em execução, a saída do subprocesso da CLI, o `orca-runtime.json` e o socket do RPC agora declaram UTF-8. A entrada e a saída do processo são reconfiguradas para UTF-8 quando o stream aceita. O spec continua em `--spec`. Não há corte novo neste processo. O corte de 80 do app é por ponto de código e já tira um surrogate solto; `ú`, `ç` e `ã` cabem num ponto e não partem no meio.
+
+Um título que já chegou em mojibake não é consertado. O teste grava `nÃºcleo` no mapa e lê a mesma cadeia, com os mesmos bytes. Um argv que já entra mojibake também não é reescrito. Um arquivo que a ida e a volta do locale gravou como os bytes UTF-8 originais volta a ler certo. Um arquivo que gravou os caracteres do mojibake em UTF-8 fica como está.
+
+### Mutações
+
+Cada troca foi uma linha, o teste rodou, e o arquivo voltou ao original antes da próxima.
+
+| Mutação | Resultado | O que o teste mostrou |
+| :------ | :-------- | :-------------------- |
+| `_chat_store_exists` sempre verdadeiro | morreu | `test_send_refuses_when_the_chat_store_is_gone_and_clears_the_id`: `CloudTurnError not raised` |
+| o `send` recusa mas não tira o `session_id` | morreu | o mesmo teste: `session_id` ainda no `persona.json` |
+| L1, o `close` pula o lock | morreu | `test_close_leaves_the_turn_files_until_the_other_process_releases`: o `close` terminou com o turno ainda seguro (`0 is not None`) |
+| L2, `_acquire_home_lock` volta se este processo já tem o lock | morreu | `test_close_refuses_when_this_process_already_holds_the_lock`: o segundo `close` não levantou erro |
+| L8, diretório `0755` é corrigido com `chmod` em vez de recusar | morreu | `test_lock_dir_refuses_a_loose_mode_a_symlink_and_a_followed_lock`, casos `loose` e `orphan-loose`: `CloudTurnError not raised` |
+| L8, o arquivo de lock segue symlink | morreu | o mesmo teste, caso `symlink-file`: `CloudTurnError not raised` |
+| L8, o diretório symlink é seguido | morreu | o mesmo teste, caso `symlink-dir`: `CloudTurnError not raised` |
+| `read_utf8` volta a usar o codec do locale | morreu | `test_prompt_file_and_stdio_stay_utf8_under_cp1252_io`: `UnicodeDecodeError` do codec `ascii` no byte `0xc3`, com `LC_ALL=C` e `PYTHONIOENCODING=cp1252` |
+| o `try` de `main` deixa de pegar `BrzaError` | morreu | `test_cloud_list_refuses_a_bad_ttl_on_one_line`: `CloudTurnError` sobe como traceback |
+| o mínimo do TTL volta a 60 s | morreu | `test_ttl_outside_the_range_refuses_on_one_line`: `60` e `3599` não recusam |
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.cli.test_cloud_runtime tests.cli.test_agent_runtime
+```
+
+82 testes, OK. `test_cloud_runtime` tem 72 e `test_agent_runtime` tem 10. Os novos cobrem a sessão cujo chat sumiu, o cenário da órfã apagada por outra persona, o `close` contra um turno seguro, o segundo `close` no mesmo processo e o diretório de locks.
+
+### Prova do identificador
+
+Dois turnos pela CLI real, modelo `grok-4.7-low`, modo `ask`. A palavra de verificação foi gerada no processo e não entra neste registro. O prompt do segundo turno não a continha. `CURSOR_API_KEY` só no filho, vindo de `BRZA_CURSOR_API_KEY`. Sem `--api-key` e sem `env.sh`.
+
+| campo | valor |
+| :---- | :---- |
+| session_id | `ca25eb05-647f-4a57-bdf3-693f31d79b56` |
+| rc open / send / close | 0 / 0 / 0 |
+| a palavra bateu no segundo turno | sim |
+| leak_count | 0 |
+| ocorrências no `persona.json` | 0 |
+| ocorrências no resto do home, depois do `--final` | 0 |
+| ocorrências por diretório, depois do `--final` | `.=0` |
+| arquivos depois de `close --final` | `persona.json` |
+| ocorrências no home do pai, fora da persona | 0 |
+| ocorrências no workspace | 0 |
+| permissão depois dos turnos e do `--final` | diretórios `0700`, arquivos `0600`, 0 divergências |
+| pai com `CURSOR_API_KEY` | ausente |
+| filho com `CURSOR_API_KEY` e sem `BRZA_CURSOR_API_KEY` | sim, nos dois turnos |
+| argv do filho com a chave | 0 |
+| hash do filho igual ao da chave do pai | sim |
+| `/tmp/brza-proof-r5` | apagado depois do registro |
+
+### Paridade, gitleaks, notes-checker e o studio
+
+`tests/cli` e `tests/hooks` contra a master `dc81199155ba96fcb015b2e9841cba85c34cd969`. Os testes que imprimiram resultado fecham em diferença vazia.
+
+| Conjunto | Branch | Master |
+| :------- | -----: | -----: |
+| falha | 22 | 22 |
+| erro | 43 | 43 |
+| skip | 16 | 16 |
+
+`test_cloud_runtime` na branch: 0 falhas, 72 testes. `test_brza_sessions` tem quatro testes novos e o conjunto de falha e erro continua o da master. Os timeouts dos dois lados continuam `test_brza_doctor`, `test_brza_note`, `test_brza_scripts` e `test_brza_sync`, parados no mesmo teste. A contagem 35 / 50 / 16 da rodada 4 inclui testes desses quatro módulos que esta máquina não chega a terminar. O que terminou não diverge.
+
+`gitleaks detect --source . --log-opts='origin/master..HEAD' --redact --no-banner`: nenhum vazamento, saída 0. O relatório contou 11 commits; `git rev-list --count origin/master..HEAD` deu 12.
+
+```bash
+python3 tests/notes-checker/run.py
+```
+
+Saída 0. `26 casos` e `15 casos de feedback`, todos passaram.
+
+```bash
+git grep -n -e cloud_runtime -e keep_home
+```
+
+No `brza-studio`, contra a `master`, a busca não devolveu linha.
+
+### Fora deste PR
+
+Não abri issue. Continuam como follow-up a meeting-runner, que precisa capturar a recusa, e o `_safe_name`, que junta "Ana Paula" e "Ana-Paula" no mesmo home.
+
 ## Compatibilidade
 
 O `brza-studio` não referencia `cloud_runtime`, `keep_home` nem `brza-workflow`. A meeting-runner, em `scripts/tests/test_cloud_transport.py`, com `BRZA_WORKFLOW_DIR` nesta branch: 18 testes, 1 falha. A mesma falha contra a master `dc81199`: a ata não traz o SHA porque `packages/client/bin/cloud_runtime.py` já existe em `origin/master`, e `workflow_sha` devolve vazio. Os outros 17 passam nos dois. A captura da recusa na meeting-runner ficou fora deste PR.
@@ -405,10 +509,20 @@ O `brza-studio` não referencia `cloud_runtime`, `keep_home` nem `brza-workflow`
 
 - **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `fd94a6f520859db85b336b755b4cc55611657f0d`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) fica aberto, sem merge.
 - **O risco:** quem mergear leva o lock exclusivo da órfã, o TTL entre 60 s e 7 d, e a sobra de uma persona que não recusa a outra.
-- **Estado:** ativo no `origin`, ponta `fd94a6f520859db85b336b755b4cc55611657f0d`.
+- **Estado:** foi a ponta da rodada 4. A rodada 5 move a ponta.
 - **Como desfazer:** `git revert` de `fd94a6f520859db85b336b755b4cc55611657f0d` e de `fbfaf2644616088e273cf4d1199bfc2a0cd5d403`, com push normal. Sem `--force` e sem push na `master`.
 
 - **O quê e onde:** a prova da rodada 4 usou a CLI em `/tmp/cursor-cli/dist-package/cursor-agent` e o home em `/tmp/brza-proof-r4`. Nada foi instalado no home do usuário.
 - **O risco:** o identificador passou pelo transcript da sessão e saiu no `close --final`. A varredura da chave deu 0.
 - **Estado:** o diretório foi apagado depois do registro.
 - **Como desfazer:** apagar `/tmp/brza-proof-r4`, se ainda existir.
+
+- **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `4365fb69330764e25ce0e53a9c19f7489d16f5ab`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) fica aberto, sem merge.
+- **O risco:** quem mergear leva a recusa do `send` quando o chat da sessão sumiu, o TTL mínimo de 1 h, o diretório de locks fechado e o título lido em UTF-8.
+- **Estado:** ativo no `origin`, ponta `4365fb69330764e25ce0e53a9c19f7489d16f5ab`.
+- **Como desfazer:** `git revert` de `4365fb69330764e25ce0e53a9c19f7489d16f5ab` e de `44e94fa2c9841d40c38f2bd263e666a5679a69c1`, com push normal. Sem `--force` e sem push na `master`.
+
+- **O quê e onde:** a prova da rodada 5 instalou a CLI da Cursor `2026.12.02-8b70b6c` em `/home/ubuntu/.local/share/cursor-agent`, com links em `/home/ubuntu/.local/bin/agent` e `cursor-agent`. O home da prova foi `/tmp/brza-proof-r5`.
+- **O risco:** binário a mais no home deste ambiente. A palavra de verificação passou pelo transcript e saiu no `close --final`. A varredura da chave deu 0.
+- **Estado:** a CLI ficou instalada. O diretório da prova foi apagado depois do registro.
+- **Como desfazer:** apagar `/home/ubuntu/.local/share/cursor-agent`, `/home/ubuntu/.local/bin/agent` e `/home/ubuntu/.local/bin/cursor-agent`. Apagar `/tmp/brza-proof-r5`, se ainda existir.

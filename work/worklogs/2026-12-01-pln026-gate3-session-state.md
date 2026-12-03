@@ -421,6 +421,7 @@ Cada troca foi uma linha, o teste rodou, e o arquivo voltou ao original antes da
 | `read_utf8` volta a usar o codec do locale | morreu | `test_prompt_file_and_stdio_stay_utf8_under_cp1252_io`: `UnicodeDecodeError` do codec `ascii` no byte `0xc3`, com `LC_ALL=C` e `PYTHONIOENCODING=cp1252` |
 | o `try` de `main` deixa de pegar `BrzaError` | morreu | `test_cloud_list_refuses_a_bad_ttl_on_one_line`: `CloudTurnError` sobe como traceback |
 | o mínimo do TTL volta a 60 s | morreu | `test_ttl_outside_the_range_refuses_on_one_line`: `60` e `3599` não recusam |
+| só o `os.path.islink` do diretório sai | sobreviveu | o `lstat` de um symlink é `0777`, e a checagem de modo ainda recusa. O modo é a segunda trava |
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.cli.test_cloud_runtime tests.cli.test_agent_runtime

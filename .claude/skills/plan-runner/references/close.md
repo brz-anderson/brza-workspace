@@ -20,8 +20,9 @@ Uma rodada só, com os itens do `## Fechamento` do molde, mais o resumo (item 5)
 um que falte trava o fechamento**, e a resposta é dizer o que falta e onde:
 
 1. **Todo passo `[x]` com evidência, ou `[-]` com motivo.** Passo marcado sem evidência não fecha.
-2. **Todo achado com destino que existe.** `a definir` trava. A issue, a decisão, o plano novo — cada um escrito, e não
-   apenas nomeado.
+2. **Todo achado com destino que existe, gravidade conhecida e bloqueante verificado.** `a definir` trava. Severidade
+   ausente ou desconhecida trava numa linha e não vira Baixa. Achado bloqueante em `open` ou `fixed`, ou sem estado,
+   trava até `verified`. A issue, a decisão, o plano novo — cada um escrito, e não apenas nomeado.
 3. **O durável saiu para a casa dona** e está em `## Decisões` e `## Documentação`, com o link. Leia o plano procurando
    o que precisa sobreviver a ele:
    - rodada que decide algo além do plano → a nota de `work/decisions/`, `done`, com "decidido em `PLN-NNN/R2.1`" e o

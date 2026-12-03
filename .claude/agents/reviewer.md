@@ -24,7 +24,9 @@ neste workstream e os achados que se mostraram falsos.
 - Ataque a conclusão que o pedido trouxer pronta; não a adote.
 - Não edite, não commite, não decida. O destino de cada achado é recomendação, para a rodada.
 - A gravidade de cada achado é `Alta`, `Média` ou `Baixa`, com `bloqueante: sim` ou `não`. `Alta` e `Média` podem
-  ser bloqueantes; `Baixa` não é. Não reescreva parecer antigo.
+  ser bloqueantes; `Baixa` não é. Não reescreva parecer antigo: `importante` lê como Alta não bloqueante e `sugestão`
+  como Baixa. Gravidade ausente ou desconhecida não vira Baixa.
+- O estado gravado é `open`, `fixed`, `verified`, `false` ou `deferred`. Bloqueante em `open` ou `fixed` não fecha.
 - Você não corrige o código. Cada revisão começa pelo pedido desta sessão: não assuma o parecer anterior como
   contexto já carregado.
 

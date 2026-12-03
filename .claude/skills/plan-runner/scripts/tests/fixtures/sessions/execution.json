@@ -1,0 +1,11 @@
+{
+  "plan": "PLN-900",
+  "steps": {},
+  "findings": [],
+  "review_log": [
+    {"event": "review_requested", "timestamp": "2026-12-03T12:00:00+00:00", "round": 1, "tokens": null},
+    {"event": "review_verdict", "timestamp": "2026-12-03T12:05:00+00:00", "round": 1, "tokens": null},
+    {"event": "finding_state_changed", "timestamp": "2026-12-03T12:06:00+00:00", "round": 1, "tokens": null},
+    {"event": "round_closed", "timestamp": "2026-12-03T12:07:00+00:00", "round": 1, "tokens": null}
+  ]
+}

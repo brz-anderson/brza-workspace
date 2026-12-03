@@ -92,9 +92,10 @@ class Codes(Base):
             f.write('{"plan": "PLN-900"}\n')
         overview = plan_state.state(path)
         msgs = [p["msg"] for p in overview["problems"] if p["code"] == "legacy-manifest"]
-        self.assertEqual(len(msgs), 1)
-        self.assertNotIn("\n", msgs[0])
-        self.assertIn("execucao.json", msgs[0])
+        self.assertEqual(
+            msgs,
+            [os.path.join(".sessions", "outro", "execucao.json")
+             + ": nome antigo; o fallback sai quando nenhum .sessions/*/ tiver execucao.json"])
 
     def test_checked_without_evidence_without_evidence(self):
         overview = self.state(plan(step(checks="- [x] **1. A**", exe="1 h", estimate="5"), ROUND1, rest="0", exe="1"), design=DESIGN)

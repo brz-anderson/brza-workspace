@@ -13,7 +13,8 @@ Uso:
 
 O manifesto é `.sessions/pln-nnn/execution.json` (na raiz do worktree do plano): por passo, a sessão, o runtime, o
 checkout, a branch, o pedido, o worklog, o marcador, o estado (`aberto` → `em-curso` → `feito` | `parado` | `bloqueado` |
-`falhou` → `evidencia-gravada` → `fechado`), os eventos, a evidência e a medição. O mapa de identidade (Dispatch, Run, id do
+`falhou` → `evidencia-gravada` → `fechado`), os eventos, a evidência e a medição. `findings` espelha os achados do
+parecer e `review_log` guarda os eventos da revisão; `tokens` null não é erro. O mapa de identidade (Dispatch, Run, id do
 provedor) continua só no `.sessions/sessions.jsonl` da raiz comum.
 
 `open` gera o pedido pelo `step_request.py`, cria o worklog do executor (seções `## O que se fez`, `## Desvios`,

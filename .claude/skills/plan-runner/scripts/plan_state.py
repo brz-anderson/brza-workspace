@@ -13,7 +13,8 @@ Uso:
 
 Códigos de problema (`level` `erro`, salvo o marcado): checked-without-evidence, checked-without-executed,
 hours-mismatch, step-without-design, step-cites-unknown-design, design-without-origin, origin-unknown-round,
-deviation-not-cited (aviso), duplicate-id, hours-unreadable (aviso), legacy-manifest.
+deviation-not-cited (aviso), duplicate-id, hours-unreadable (aviso), legacy-manifest,
+finding-severity, finding-state, finding-blocking.
 
 Saída: 0 limpo, 1 com problema, 2 uso ou plano que não existe.
 
@@ -93,6 +94,11 @@ def next_step(plan):
         if all(d in closed_states for d in p.depends):
             return p
     return pending[0] if pending else None
+
+
+def _read_note(root, path):
+    import close_check
+    return close_check.read_note(root, path)
 
 
 def problems(plan):
@@ -178,8 +184,17 @@ def problems(plan):
                 add("hours-mismatch", "frontmatter:" + k,
                     "%s no frontmatter é %s e a soma dos passos dá %s" % (k, plan_md.format_hours(v), plan_md.format_hours(total[k])))
     import plan_panel
+    import review_record
     for rel in plan_panel.legacy_manifests(plan.root):
         add("legacy-manifest", rel, plan_panel.legacy_line(rel))
+    for rev in review_record.linked_reviews(plan, _read_note):
+        if rev["missing"]:
+            continue
+        for finding in rev["findings"]:
+            for msg in review_record.finding_problems(finding):
+                code = "finding-severity" if msg.startswith("%s: severidade" % finding["id"]) else (
+                    "finding-state" if "estado desconhecido" in msg else "finding-blocking")
+                add(code, finding["id"], msg)
     return output
 
 
@@ -189,6 +204,11 @@ def state(plan, root=None):
     total, found = sums(pl)
     fm = {k: _fm_num(pl, k) for k in ("estimate_h", "executed_h", "remaining_h")}
     probs = problems(pl)
+    import review_record
+    findings = []
+    for rev in review_record.linked_reviews(pl, _read_note):
+        findings.extend(rev["findings"])
+    review_record.mirror(pl, findings)
     check = not any(p["code"] == "hours-mismatch" for p in probs)
     following = next_step(pl)
     return {
@@ -207,6 +227,7 @@ def state(plan, root=None):
         "hours": {"frontmatter": {k: (None if v == "?" else v) for k, v in fm.items()}, "summed": total,
                   "matches": check},
         "ids": pl.ids(),
+        "findings": [review_record.public(f) for f in findings],
         "problems": [{"code": p["code"], "where": p["where"], "msg": p["msg"], "level": p["level"],
                        "line": p["line"]} for p in probs],
     }

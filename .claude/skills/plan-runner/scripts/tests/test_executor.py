@@ -76,11 +76,10 @@ class Open(_exec.Base):
         os.replace(new, old)
         rc = self.invoke(executor, "status", path)
         self.assertEqual(rc, 0, self.err)
-        lines = [ln for ln in self.err.splitlines() if "aviso:" in ln]
-        self.assertEqual(len(lines), 1)
-        self.assertIn("execucao.json", lines[0])
-        self.assertIn("execution.json", lines[0])
-        self.assertNotIn("\n", lines[0])
+        lines = [ln for ln in self.err.splitlines() if ln.startswith("aviso:")]
+        self.assertEqual(
+            lines,
+            ["aviso: lendo o nome antigo .sessions/pln-900/execucao.json; o conteúdo foi gravado em execution.json"])
         self.assertTrue(os.path.isfile(new))
         self.assertTrue(os.path.isfile(old))
         self.assertEqual(self.manifest_text(root)["steps"]["P1"]["state"], "aberto")

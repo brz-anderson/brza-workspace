@@ -6,7 +6,7 @@ Uso:
 
 | item | como confere                                                                     | resultado          |
 | 1    | passo `[x]` com evidência ou `[-]` com motivo (pelo `plan_state`)                | ok / falta         |
-| 2    | cada `### A<n>` dos `REV` de `## Revisões` tem `→ destino` ≠ `a definir` que existe | ok / falta         |
+| 2    | cada `### A<n>` tem gravidade conhecida, destino que existe e bloqueante verificado | ok / falta         |
 | 3    | os `R` decididos sem `D` nem link em `## Decisões`: candidatos, não veredito      | manual, com a lista |
 | 4    | o `status` de cada nota de `## Decisões` é `done`                                | ok / falta         |
 | 5    | o resumo no commit ou PR: sem commit do `brza-studio` na evidência, não se aplica | manual / n/a       |
@@ -26,9 +26,9 @@ sys.path.insert(0, HERE)
 import plan_md  # noqa: E402
 import plan_panel  # noqa: E402
 import plan_state  # noqa: E402
+import review_record  # noqa: E402
 
 RE_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
-RE_TARGET = re.compile(r"→\s*(.+?)\s*$")
 RE_CLOSE_WINDOW = re.compile(r"\bmeta\b.*(cumpri|atingi|alcan[cç]ad)|(cumpri|atingi|alcan[cç]ad).*\bmeta\b", re.I)
 
 
@@ -93,45 +93,29 @@ def item1(pl, overview):
 
 
 def item2(pl):
-    sec = pl.section(r"^Revisões\b")
-    if not sec:
-        return ("ok", ["sem `## Revisões`: nenhum achado"])
-    missing_ids, seen = [], 0
-    for ln in sec.body_text:
-        for link_label, link_target in RE_LINK.findall(ln):
-            if not re.match(r"REV-\d+", link_label):
+    reviews = review_record.linked_reviews(pl, read_note)
+    if not pl.section(r"^Revisões\b"):
+        return ("ok", ["sem `## Revisões`: nenhum achado"], [])
+    missing_ids, seen, findings = [], 0, []
+    for rev in reviews:
+        if rev["missing"]:
+            missing_ids.append("%s: a nota %s não existe" % (rev["id"], rev["path"]))
+            continue
+        for finding in rev["findings"]:
+            seen += 1
+            findings.append(finding)
+            missing_ids.extend(review_record.finding_problems(finding))
+            target_path = finding["destination"]
+            if not target_path or re.fullmatch(r"a definir\.?", target_path.strip(), re.I):
+                missing_ids.append("%s: sem destino (`a definir`)" % finding["id"])
                 continue
-            link_target = link_target.split("#")[0]
-            path = os.path.normpath(os.path.join(pl.dir, link_target))
-            txt = read_note(pl.root, path)
-            if txt is None:
-                missing_ids.append("%s: a nota %s não existe" % (link_label.split(":")[0], link_target))
-                continue
-            lines = txt.split("\n")
-            for i, l in enumerate(lines):
-                m = re.match(r"^#{2,4}\s+(A\d+)\b", l)
-                if not m:
-                    continue
-                seen += 1
-                target_path = None
-                mh = re.search(r"→\s*(.+?)\s*$", l)
-                if mh:
-                    target_path = mh.group(1)
-                for l2 in ([] if target_path else lines[i + 1:i + 6]):
-                    mm = RE_TARGET.search(l2) if l2.lstrip().startswith(">") else None
-                    if mm:
-                        target_path = mm.group(1)
-                        break
-                    if re.match(r"^#{1,4}\s", l2):
-                        break
-                tag = "%s/%s" % (link_label.split(":")[0], m.group(1))
-                if not target_path or re.fullmatch(r"a definir\.?", target_path.strip(), re.I):
-                    missing_ids.append("%s: sem destino (`a definir`)" % tag)
-                    continue
-                msg = _target_exists(pl, path, target_path)
-                if msg:
-                    missing_ids.append("%s: %s" % (tag, msg))
-    return ("falta", missing_ids) if missing_ids else ("ok", ["%d achado(s) com destino" % seen])
+            note_path = os.path.normpath(os.path.join(pl.dir, rev["path"]))
+            msg = _target_exists(pl, note_path, target_path)
+            if msg:
+                missing_ids.append("%s: %s" % (finding["id"], msg))
+    if missing_ids:
+        return ("falta", missing_ids, findings)
+    return ("ok", ["%d achado(s) com destino" % seen], findings)
 
 
 def _target_exists(pl, note_path, target_path):
@@ -225,7 +209,9 @@ ITEM_LIST = [
 def check(plan):
     pl = plan_md.load(plan)
     overview = plan_state.state(pl)
-    res = {1: item1(pl, overview), 2: item2(pl), 3: item3(pl), 4: item4(pl), 5: item5(pl), 6: item6(pl)}
+    item2_result = item2(pl)
+    review_record.mirror(pl, item2_result[2])
+    res = {1: item1(pl, overview), 2: item2_result, 3: item3(pl), 4: item4(pl), 5: item5(pl), 6: item6(pl)}
     item_list = [{"item": n, "title": t, "result": res[n][0], "detail": res[n][1]} for n, t in ITEM_LIST]
     legacy = plan_panel.legacy_manifests(pl.root)
     clean = not any(i["result"] == "falta" for i in item_list) and not legacy

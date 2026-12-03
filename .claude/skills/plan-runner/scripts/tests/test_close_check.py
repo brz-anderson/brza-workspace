@@ -80,7 +80,7 @@ class Items(Base):
             "### A1 — Corrige o que quebra\n\n> bug · importante · confiança 90 · → corrigido aqui\n\n**Evidência:** `a.py:1`",
             "### A2 — Vai a issue que existe\n\n> bug · sugestão · confiança 90 · → issue a-issue-boa\n\n**Evidência:** `a.py:2`",
             "### A3 — Falso\n\n> bug · importante · confiança 95 · → falso\n\n**Por que é falso:** x.",
-            "### A4 — Título → descartado, por custo\n\n**Evidência:** `a.py:4`")
+            "### A4 — Título → descartado, por custo\n\n> lacuna · Baixa · bloqueante: não · confiança 90 · estado: deferred\n\n**Evidência:** `a.py:4`")
         rev = "\n## Revisões\n\n- [REV-900: o parecer](../../work/reviews/REV-900-p.md) — 2026-11-10, 4 achados.\n"
         extra = {"work/reviews/REV-900-p.md": review, "work/issues/a-issue-boa.md": note("open")}
         r, _ = self.check(plan(DONE_STATE, ROUND1, fm=FM_CLOSED, extra=rev), design=DESIGN, extra=extra)
@@ -96,10 +96,10 @@ class Items(Base):
                             extra={"work/reviews/REV-900-p.md": review})
         self.assertEqual(self.res(r)[2], "falta")
         det = r["items"][1]["detail"]
-        self.assertEqual(len(det), 3)
         self.assertTrue(any("A1" in d and "a definir" in d for d in det))
         self.assertTrue(any("A2" in d and "nao-existe" in d for d in det))
-        self.assertTrue(any("A3" in d for d in det))
+        self.assertTrue(any("A3" in d and "sem destino" in d for d in det))
+        self.assertTrue(any("A3" in d and "severidade ausente" in d for d in det))
 
     def test_item2_review_that_not_exists(self):
         rev = "\n## Revisões\n\n- [REV-900: o parecer](../../work/reviews/REV-900-p.md) — 2026-11-10.\n"
@@ -175,8 +175,9 @@ class Items(Base):
         self.assertFalse(r["clean"])
         self.assertEqual(r["legacy_manifests"], [os.path.join(".sessions", "pln-900", "execucao.json")])
         line = plan_panel.legacy_line(r["legacy_manifests"][0])
-        self.assertNotIn("\n", line)
-        self.assertIn("execucao.json", line)
+        self.assertEqual(
+            line,
+            ".sessions/pln-900/execucao.json: nome antigo; o fallback sai quando nenhum .sessions/*/ tiver execucao.json")
         rc, out, _ = self.cli(path)
         self.assertEqual(rc, 1)
         self.assertEqual(sum(1 for ln in out.splitlines() if "execucao.json" in ln), 1)
@@ -194,10 +195,9 @@ class Items(Base):
         with redirect_stderr(err):
             data = plan_panel.load_manifest(root, "PLN-900")
         text = err.getvalue()
-        self.assertEqual(text.count("\n"), 1)
-        self.assertTrue(text.startswith("aviso:"))
-        self.assertIn("execucao.json", text)
-        self.assertIn("execution.json", text)
+        self.assertEqual(
+            text,
+            "aviso: lendo o nome antigo .sessions/pln-900/execucao.json; o conteúdo foi gravado em execution.json\n")
         self.assertEqual(data["steps"]["P1"]["session"], "pln900-p1")
         self.assertTrue(os.path.isfile(old))
         new = plan_panel.manifest_path(root, "PLN-900")

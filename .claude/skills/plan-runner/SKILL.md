@@ -212,8 +212,10 @@ o `executor.py open` só roda depois do pedido daquele passo.
 Entrevista. O gate automático corre em todo passo; o revisor modelo só entra com gatilho de risco (segurança,
 contrato, migração, diff grande) ou no fim da fase. A re-revisão é sessão nova, sem `--resume`. A gravidade é
 Alta, Média ou Baixa, com o campo bloqueante; parecer antigo com `importante` ou `sugestão` se lê pelo mapa, e não
-se reescreve. Revisor automático é dado isolado na triagem, nunca veredito, e não gasta rodada. Sem tokens no
-runtime, o registro grava `tokens: null`. A memória do revisor permanece em `.claude/agent-memory/`.
+se reescreve. Gravidade ausente ou desconhecida recusa o fechamento e não vira Baixa. O estado do achado fica no
+parecer e é espelhado em `execution.json`; bloqueante em `open` ou `fixed` não fecha. Revisor automático é dado
+isolado na triagem, nunca veredito, e não gasta rodada. Sem tokens no runtime, o registro grava `tokens: null`, e
+esse null não trava. A memória do revisor permanece em `.claude/agent-memory/`.
 
 **A narração e o painel saem dos scripts, não da memória.** A linha de chegada, a tabela de abertura e a linha
 `::orca-visual` do painel são o que os scripts imprimem, coladas como estão; a hora sai de `date '+%H:%M:%S'`.

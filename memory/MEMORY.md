@@ -3,3 +3,4 @@
 - [Narração da coordenação no chat](coordination-narration-in-chat.md) — quem respondeu e quem falta, posição e confiança por rodada, medição na hora; argumentação integral fica para o painel
 - [Skills pelo skill-creator](skills-via-skill-creator.md) — toda skill do playground se cria e se revisa pela skill-creator, habilitada no settings.json da branch
 - [Evals precisam de regra que o repo não tem](skill-evals-need-rules-the-repo-lacks.md) — o baseline lê os precedentes e empata; expectativa só discrimina com regra nova
+- [brza no Windows por shims locais](brza-on-windows-runs-on-local-shims.md) — o despachante, o python3 e o fcntl fora do repo até o núcleo cobrir o Windows

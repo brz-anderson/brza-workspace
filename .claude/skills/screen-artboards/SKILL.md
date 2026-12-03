@@ -37,6 +37,7 @@ o de `.claude/scripts/skillkit/` (o `brza shot` por baixo).
 | levar a escolhida ao plano ou à issue | `$A/artboard.py promote <artboard>.html --plan PLN-NNN --name <assunto>` (ou `--issue <caminho>`) |
 | as regras do visual no chat | `references/chat-rules.md` |
 | a rodada de Desenho com alternativas de tela | `references/design-round.md` |
+| mostrar as opções no chat (caixa, escala, conferência) | `references/render-no-chat.md` |
 
 ## O fluxo
 
@@ -55,7 +56,7 @@ o de `.claude/scripts/skillkit/` (o `brza shot` por baixo).
    tema, com `--scheme both`; no desktop do `brza-studio`, um tema por `--theme`). **Leia cada imagem** antes de mostrar: corte, coluna estourada, texto sobreposto e
    contraste ruim se corrigem no fragmento e se gera de novo, com nome novo.
 6. **Mostrar.** Cole a linha `::orca-visual` na mensagem, uma por alternativa, até 8 por resposta. Fora do chat, dê o
-   caminho do `.html` e dos PNGs.
+   caminho do `.html` e dos PNGs. As regras de caixa, escala, conferência e resoluções mobile estão em `references/render-no-chat.md`.
 7. **Promover a escolhida.** Depois da escolha, `$A/artboard.py promote … --plan PLN-NNN --name <assunto>` grava o PNG em
    `plans/PLN-NNN-…/PLN-NNN-<assunto>.png` (ou ao lado da issue) e imprime o link Markdown para o item `D`. O scratch
    some; o PNG fica no git.

@@ -4,6 +4,11 @@ scope:
   - tools-kit
 tags:
   - tooling
+refs:
+  - PLN-021
+  - issue:hooks-do-orca-com-args-abrem-o-cmd-vazio-no-windows
+sessions:
+  - 08919446-de24-4072-8d3e-0b55cb697497
 ---
 
 # O Retomar do PLN-042 do apollo-workspace fora da norma, e o brza instalado neste Windows
@@ -49,6 +54,8 @@ tags:
    01/12. Criei os worktrees `studio`, `tools-kit` e `workspace` a partir do `origin`, liguei a memória deles com o
    `brza note memory-setup`, e o PLN-021 perdeu o link para `2026-11-12-pln021-codex-sites-coordenacao.md`, que nunca
    existiu, nas linhas 712 e 737: ficou o rótulo, com "(o worklog dela nunca foi gravado)". O checador ficou em 0 erros.
+   O commit `8a172e7` saiu sem o `sessions:`, a `## Custo da tarefa` e o evento `task`; o marco da tarefa veio no commit
+   seguinte, com `--until 11:22`.
 
 ## Decidido
 
@@ -74,3 +81,7 @@ tags:
 
 Os shims saem quando o núcleo do `brza-workflow` cobrir o Windows; até lá, é candidato à norma do cliente o porte ao
 Windows, que está no pedido da sessão do núcleo.
+
+## Custo da tarefa
+
+Corrido 0 s — agente 0 s, quem pediu 0 s, pausa 0 s · US$ 0,00 (turnos 0,00, subagentes 0,00) · máquina não medida · 0 turnos, 1 sessão · até 11:22 de 2026-12-03, pelo `brza note commit`

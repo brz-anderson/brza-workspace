@@ -492,9 +492,9 @@ Partiu de `4365fb69330764e25ce0e53a9c19f7489d16f5ab`. A ponta do workflow é `74
 
 | Severidade | O que entrou | Onde |
 | :--------- | :----------- | :--- |
-| Alta | o agente falso cria `.config/cursor/chats/<bucket>/<sid>` antes de devolver o `session_id`. Os cinco testes que quebravam na ponta anterior voltam a passar | `e317433` |
-| Alta | o `send` confere o diretório de novo depois do flock, antes de subir o agent. O store que some entre a primeira checagem e o lock recusa, e o agent não sobe | `744b373` |
-| Alta | leitura que falha, como `chats/` em `0000`, recusa sem tirar o `session_id`. Ausência (`ENOENT`) continua tirando o id | `744b373` |
+| Baixa | o agente falso cria `.config/cursor/chats/<bucket>/<sid>` antes de devolver o `session_id`. Os cinco testes que quebravam na ponta anterior voltam a passar | `e317433` |
+| Baixa | o `send` confere o diretório de novo depois do flock, antes de subir o agent. O store que some entre a primeira checagem e o lock recusa, e o agent não sobe | `744b373` |
+| Baixa | leitura que falha, como `chats/` em `0000`, recusa sem tirar o `session_id`. Ausência (`ENOENT`) continua tirando o id | `744b373` |
 
 O teste do lock apaga o diretório dentro de `_acquire_home_lock`, depois da primeira checagem. Sem a segunda, o agent sobe e o `send` devolve sucesso. Com ela, a recusa é `cloud: a sessão expirou ou foi fechada; abra uma nova.` e o id sai do `persona.json`.
 
@@ -568,11 +568,89 @@ No worktree da `builder/bob-the-builder`, o `python3 .claude/skills/notes-checke
 
 Não abri issue. Continuam como follow-up a meeting-runner, que precisa capturar a recusa, e o `_safe_name`, que junta "Ana Paula" e "Ana-Paula" no mesmo home. Um título já gravado em mojibake continua como está.
 
+## Rodada 7
+
+Partiu de `744b373ecf8cef12594d0ffd09fdf29ea4abd204`. A ponta do workflow é `fc7ac1bb07b730986e6c59b35183049138c40a59`. O agente falso da meeting-runner está em `18a2487bb28443ad19064b14798fa7cb30a2c154`, na `builder/bob-the-builder`. Autor e committer dos dois: Bob The Builder `<bob@brza.dev>`. Sem `--force` e sem merge. A `master` dos dois repositórios não foi movida. A do workflow continua `dc81199155ba96fcb015b2e9841cba85c34cd969`.
+
+A triagem da rodada 6, na tabela acima, fica em Baixa nos três itens.
+
+### Triagem
+
+| Severidade | O que entrou | Onde |
+| :--------- | :----------- | :--- |
+| trava o merge | `_is_real_dir` só trata `ENOENT`, `ENOTDIR` e `ELOOP` como ausência. `EACCES`, `EIO` e outro erro de leitura recusam numa linha e o `session_id` fica | `fc7ac1b` |
+| não trava | no `--resume`, o agente falso só grava `agent.json` se o diretório do chat já existir. O teste apaga o store entre as rodadas e exige a recusa numa linha | `18a2487` |
+
+`chats/` em `0000` continua no caminho do `listdir`. Esta rodada cobre o `lstat`: o bucket em `0000`, `.config/cursor` em `0000`, `.config` em `0000` e `chats/` só com leitura (`0400`). Os quatro recusam com `cloud: não deu para ler o diretório do chat da sessão.` O `session_id` fica e o agent não sobe.
+
+### Mutações
+
+| Mutação | Resultado | O que o teste mostrou |
+| :------ | :-------- | :-------------------- |
+| qualquer `OSError` do `lstat` devolve ausência | morreu | `test_send_keeps_the_id_when_a_parent_cannot_be_searched`: os quatro casos devolveram `cloud: a sessão expirou ou foi fechada; abra uma nova.`, não a linha da leitura. `test_is_real_dir_treats_only_absence_as_missing`: `EACCES` (13) e `EIO` (5) não subiram `CloudTurnError` |
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tests.cli.test_cloud_runtime tests.cli.test_agent_runtime
+```
+
+86 testes, OK. `test_cloud_runtime` tem 76 e `test_agent_runtime` tem 10.
+
+### Prova do identificador
+
+Dois turnos pela CLI real, modelo `grok-4.7-low`, modo `ask`. A palavra de verificação foi gerada no processo e não entra neste registro. `CURSOR_API_KEY` só no filho, vindo de `BRZA_CURSOR_API_KEY`. Sem `--api-key` e sem `env.sh`.
+
+| campo | valor |
+| :---- | :---- |
+| session_id | `f6a78c13-66c0-4fb4-a040-80e456be700a` |
+| rc open / send / close | 0 / 0 / 0 |
+| a palavra bateu no segundo turno | sim |
+| leak_count | 0 |
+| ocorrências no `persona.json` | 0 |
+| ocorrências no resto do home, depois do `--final` | 0 |
+| ocorrências por diretório, depois do `--final` | `.=0` |
+| arquivos depois de `close --final` | `persona.json` |
+| ocorrências no home do pai | 0 |
+| ocorrências no workspace | 0 |
+| permissão depois do turno e do `--final` | 0 divergências |
+| pai com `CURSOR_API_KEY` | ausente |
+| filho com `CURSOR_API_KEY`, sem `BRZA_CURSOR_API_KEY`, hash igual, argv sem a chave | sim, nos dois turnos |
+| `/tmp/brza-proof-r7` | apagado depois do registro |
+
+### Paridade, gitleaks, notes-checker e o studio
+
+`tests/cli` e `tests/hooks` contra a master `dc81199155ba96fcb015b2e9841cba85c34cd969`. Os ids que imprimiram resultado fecham em diferença vazia.
+
+| Conjunto | Branch | Master |
+| :------- | -----: | -----: |
+| falha | 27 | 27 |
+| erro | 44 | 44 |
+| skip | 16 | 16 |
+
+`test_brza_doctor`, `test_brza_note`, `test_brza_scripts` e `test_brza_sync` param no mesmo ponto dos dois lados (`rc` 124). `test_cloud_runtime` tem 0 falhas dos dois lados. A contagem 35 / 50 / 16 da rodada 4 inclui testes desses quatro módulos que esta máquina não termina.
+
+`gitleaks detect --source . --log-opts='origin/master..HEAD' --redact --no-banner`: nenhum vazamento, saída 0. O relatório contou 13 commits; `git rev-list --count origin/master..HEAD` deu 14.
+
+```bash
+python3 tests/notes-checker/run.py
+```
+
+Saída 0. `26 casos` e `15 casos de feedback`, todos passaram.
+
+```bash
+git grep -n -e cloud_runtime -e keep_home
+```
+
+No `brza-studio`, contra a `master` `4989924b1b6dc08393a44e0ae079a6013d2d88ec`, a busca não devolveu linha.
+
+### Fora deste PR
+
+Não abri issue. Continuam como follow-up a meeting-runner, que precisa capturar a recusa, e o `_safe_name`, que junta "Ana Paula" e "Ana-Paula" no mesmo home. Um título já gravado em mojibake continua como está.
+
 ## Compatibilidade
 
 O `brza-studio` não referencia `cloud_runtime`, `keep_home` nem `brza-workflow`.
 
-A meeting-runner, em `scripts/tests/test_cloud_transport.py`, com o agente falso de `e317433521babb6846a41067ebdd8745213e37ba`. Contra a ponta `744b373ecf8cef12594d0ffd09fdf29ea4abd204`: 18 testes, 1 falha. Contra a master `dc81199155ba96fcb015b2e9841cba85c34cd969`: 18 testes, a mesma falha. A ata não traz o SHA porque `packages/client/bin/cloud_runtime.py` já existe em `origin/master`, e `workflow_sha` devolve vazio. Os outros 17 passam nos dois, inclusive `test_cloud_cli_does_not_call_studio`, `test_mid_round_is_error_omits_the_marker_and_returns_nonzero`, `test_mid_round_timeout_omits_the_marker_and_names_the_persona`, `test_reviewer_name_with_proposer_role_still_calls_the_agent` e `test_send_session_id_must_match_the_open`. A captura da recusa na meeting-runner ficou fora deste PR.
+A meeting-runner, em `scripts/tests/test_cloud_transport.py`, com o agente falso de `18a2487bb28443ad19064b14798fa7cb30a2c154`. Contra a ponta `fc7ac1bb07b730986e6c59b35183049138c40a59`: 19 testes, 1 falha. Contra a master `dc81199155ba96fcb015b2e9841cba85c34cd969`: 19 testes, 2 falhas. A ata não traz o SHA porque `packages/client/bin/cloud_runtime.py` já existe em `origin/master`, e `workflow_sha` devolve vazio. Essa falha é a mesma dos dois lados: `test_round_opens_then_sends_and_writes_the_marker`. Na master, `test_a_store_removed_between_rounds_refuses_on_one_line` também falha, com `CloudTurnError not raised`: o `send` da master não recusa quando o store some. Na ponta, esse teste passa. Os outros 18 da ponta passam, inclusive `test_cloud_cli_does_not_call_studio`, `test_mid_round_is_error_omits_the_marker_and_returns_nonzero`, `test_mid_round_timeout_omits_the_marker_and_names_the_persona`, `test_reviewer_name_with_proposer_role_still_calls_the_agent` e `test_send_session_id_must_match_the_open`. A captura da recusa na meeting-runner ficou fora deste PR.
 
 ## Fora do workspace
 
@@ -618,10 +696,20 @@ A meeting-runner, em `scripts/tests/test_cloud_transport.py`, com o agente falso
 
 - **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `744b373ecf8cef12594d0ffd09fdf29ea4abd204`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) fica aberto, sem merge. Na `builder/bob-the-builder`, o agente falso da meeting-runner está em `e317433521babb6846a41067ebdd8745213e37ba`.
 - **O risco:** quem mergear o workflow leva a segunda conferência do chat, com o lock já seguro, e a recusa que preserva o id quando `chats/` não pode ser lido.
-- **Estado:** ativo no `origin`, ponta `744b373ecf8cef12594d0ffd09fdf29ea4abd204`.
+- **Estado:** foi a ponta da rodada 6. A rodada 7 move a ponta.
 - **Como desfazer:** `git revert` de `744b373ecf8cef12594d0ffd09fdf29ea4abd204`, com push normal. Sem `--force` e sem push na `master`.
 
 - **O quê e onde:** a prova da rodada 6 usou a CLI em `/home/ubuntu/.local/bin/agent` e o home em `/tmp/brza-proof-r6`. Nada novo foi instalado.
 - **O risco:** a palavra de verificação passou pelo transcript e saiu no `close --final`. A varredura da chave deu 0.
 - **Estado:** o diretório foi apagado depois do registro.
 - **Como desfazer:** apagar `/tmp/brza-proof-r6`, se ainda existir.
+
+- **O quê e onde:** push normal de `builder/pln-026-gate3` no `brza-workflow`, ponta `fc7ac1bb07b730986e6c59b35183049138c40a59`. A `master` não foi movida. O [PR 5](https://github.com/brz-anderson/brza-workflow/pull/5) fica aberto, sem merge. Na `builder/bob-the-builder`, o agente falso da meeting-runner está em `18a2487bb28443ad19064b14798fa7cb30a2c154`.
+- **O risco:** quem mergear o workflow leva a recusa que preserva o id quando a leitura do diretório do chat falha por permissão, `EIO` ou outro erro que não é ausência.
+- **Estado:** ativo no `origin`, ponta `fc7ac1bb07b730986e6c59b35183049138c40a59`.
+- **Como desfazer:** `git revert` de `fc7ac1bb07b730986e6c59b35183049138c40a59`, com push normal. Sem `--force` e sem push na `master`.
+
+- **O quê e onde:** a prova da rodada 7 usou a CLI em `/home/ubuntu/.local/bin/agent` e o home em `/tmp/brza-proof-r7`. Nada novo foi instalado.
+- **O risco:** a palavra de verificação passou pelo transcript e saiu no `close --final`. A varredura da chave deu 0.
+- **Estado:** o diretório foi apagado depois do registro.
+- **Como desfazer:** apagar `/tmp/brza-proof-r7`, se ainda existir.

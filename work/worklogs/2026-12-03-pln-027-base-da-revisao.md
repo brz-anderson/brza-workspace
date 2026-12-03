@@ -103,3 +103,16 @@ gitleaks 8.30.1: 2 commits, cerca de 41 KB, `no leaks found`.
 ## Fora desta entrega
 
 Ficou de fora, de propósito: `review open|wait|verdict`, o limite de 3 rodadas, a sessão nova, o gate por passo, o Bugbot e a instrumentação de tokens. Esta entrega só grava o estado e o registro; `tokens` permanece null.
+
+## Nomenclatura e veredito
+
+Nenhuma norma escrita deste repositório cobre as duas metades juntas: gravar identificador e valor em inglês e exibir um rótulo em pt-BR, como `severity: high` mostrado como Alta. Não há citação para essa frase.
+
+O que existe, e não chega nisso:
+
+- `work/README.md`, seção "As propriedades": chave de campo e valor de vocabulário fechado (`status`, `type`, `priority`, `tags`) são identificador em inglês. Não fala de rótulo de exibição.
+- `AGENTS.md`, na abertura sob o H1 "AGENTS.md — brza-workspace": chave de dado em inglês, e o pt-BR fica no texto que volta ao usuário. Não fala de um rótulo separado para o valor gravado.
+
+O primeiro parecer deste PR saiu com o rótulo "aprovado com condições". O Anderson corrigiu o rótulo em 03/12, às 15h23 BRT. O vocabulário passa a ser o do GitHub: **Aprovado** quando não há bloqueante aberto, **Requer alterações** quando há, **Reprovado** só quando o PR não pode entrar de jeito nenhum, por risco de segurança ou por um problema grave que faria mal se fosse aceito. Em `85a6109` e em `ad4bf20` o PR está em **Requer alterações**, com A1, A2, A3 e A8 abertos. O schema de veredito do código não muda nesta entrega.
+
+A entrega 2 vai gravar o veredito como `approved`, `changes_requested` ou `rejected`, exibido como Aprovado, Requer alterações e Reprovado. O validador vai recusar qualquer outro valor, inclusive as formas em português.

@@ -7,6 +7,7 @@ import _exec
 import _paths  # noqa: F401
 import executor
 import plan_md
+import plan_panel
 from mini import DESIGN, ROUND1, step, plan
 
 
@@ -63,8 +64,28 @@ class Open(_exec.Base):
         self.sessions = lambda argv: (1, "", "CHECK: pln900-p1 não abriu: pending-x.json")
         self.assertEqual(self.invoke(executor, "open", path, "P1", "--checkout", co, "--no-panel"), 1)
         self.assertIn("pending-*.json", self.err)
+        self.assertFalse(os.path.exists(os.path.join(root, ".sessions", "pln-900", "execution.json")))
         self.assertFalse(os.path.exists(os.path.join(root, ".sessions", "pln-900", "execucao.json")))
         self.assertEqual(len([1 for k, _ in self.calls if k == "sessions"]), 1)
+
+    def test_legacy_manifest_name_warns_once_and_writes_the_new_file(self):
+        root, path = self.build()
+        self.open_step(root, path)
+        new = plan_panel.manifest_path(root, "PLN-900")
+        old = plan_panel.legacy_manifest_path(root, "PLN-900")
+        os.replace(new, old)
+        rc = self.invoke(executor, "status", path)
+        self.assertEqual(rc, 0, self.err)
+        lines = [ln for ln in self.err.splitlines() if ln.startswith("aviso:")]
+        self.assertEqual(
+            lines,
+            ["aviso: lendo o nome antigo .sessions/pln-900/execucao.json; o conteúdo foi gravado em execution.json"])
+        self.assertTrue(os.path.isfile(new))
+        self.assertTrue(os.path.isfile(old))
+        self.assertEqual(self.manifest_text(root)["steps"]["P1"]["state"], "aberto")
+        rc = self.invoke(executor, "status", path)
+        self.assertEqual(rc, 0, self.err)
+        self.assertNotIn("aviso:", self.err)
 
     def test_without_id_opens_with_warning(self):
         root, path = self.build()
@@ -415,7 +436,7 @@ class Wait(_exec.Base):
     def test_only_a_session_lost_index_failure_and_a_other_continues_expected(self):
         m = self.manifest_text(self.root)
         m["steps"]["P2"] = dict(m["steps"]["P1"], session="pln900-p2", worklog=m["steps"]["P1"]["worklog"].replace("p1", "p2"))
-        with open(os.path.join(self.root, ".sessions", "pln-900", "execucao.json"), "w") as f:
+        with open(os.path.join(self.root, ".sessions", "pln-900", "execution.json"), "w") as f:
             json.dump(m, f)
         self.wait = lambda name_list, t, markers=(), any_=True: (
             (1, {"error": "0 chats abertos se chamam pln900-p2: "}) if "pln900-p2" in name_list else (75, {"done": [], "timed_out": True, "events": []}))
@@ -452,7 +473,7 @@ class Wait(_exec.Base):
         root, path = self.root, self.path
         m = self.manifest_text(root)
         m["steps"]["P2"] = dict(m["steps"]["P1"], session="pln900-p2", worklog=m["steps"]["P1"]["worklog"].replace("p1", "p2"))
-        with open(os.path.join(root, ".sessions", "pln-900", "execucao.json"), "w") as f:
+        with open(os.path.join(root, ".sessions", "pln-900", "execution.json"), "w") as f:
             json.dump(m, f)
         seen = []
         self.wait = lambda name_list, t, markers=(), any_=True: (seen.append(markers), (75, {"done": [], "timed_out": True, "events": []}))[1]
@@ -737,7 +758,7 @@ class Evidence(_exec.Base):
     def test_grok_and_without_measurement(self):
         m = self.manifest_text(self.root)
         m["steps"]["P1"]["agent"] = "grok"
-        with open(os.path.join(self.root, ".sessions", "pln-900", "execucao.json"), "w") as f:
+        with open(os.path.join(self.root, ".sessions", "pln-900", "execution.json"), "w") as f:
             json.dump(m, f)
         self.closes()
         self.invoke(executor, "evidence", self.path, "P1", "--settle", "0")
@@ -749,7 +770,7 @@ class Evidence(_exec.Base):
         ev = m["steps"]["P1"]["events"]
         ev[0]["at"] = "2026-11-10T10:00:00-03:00"
         ev.append({"at": "2026-11-10T10:36:00-03:00", "state": "feito", "note": "x"})
-        with open(os.path.join(self.root, ".sessions", "pln-900", "execucao.json"), "w") as f:
+        with open(os.path.join(self.root, ".sessions", "pln-900", "execution.json"), "w") as f:
             json.dump(m, f)
         mp = os.path.join(self.root, "meas.jsonl")
         sp = os.path.join(self.root, "sess.jsonl")

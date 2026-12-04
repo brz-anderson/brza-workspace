@@ -19,6 +19,7 @@ Os scripts que mudam o estado (`executor.py`, `round_log.py`, `plan_state.py --f
 Saída: 0, 1 falha ao gravar, 2 uso ou plano que não existe.
 """
 import argparse
+import fcntl
 import glob
 import html as H
 import json
@@ -39,6 +40,8 @@ from skillkit.visual import PublishError, render_png, save_visual  # noqa: E402,
 
 LIVE_FLAGS = ("aberto", "em-curso", "bloqueado")
 ABSENT = "sem medição"
+MANIFEST_NAME = "execution.json"
+LEGACY_MANIFEST_NAME = "execucao.json"
 
 
 def folder_sessions(root, plan_id):
@@ -46,7 +49,103 @@ def folder_sessions(root, plan_id):
 
 
 def manifest_path(root, plan_id):
-    return os.path.join(folder_sessions(root, plan_id), "execucao.json")
+    return os.path.join(folder_sessions(root, plan_id), MANIFEST_NAME)
+
+
+def legacy_manifest_path(root, plan_id):
+    return os.path.join(folder_sessions(root, plan_id), LEGACY_MANIFEST_NAME)
+
+
+def legacy_line(rel, diverges=False):
+    """Uma linha. A divergência diz o que apagar, quem apaga e quando."""
+    if diverges:
+        return ("%s: diverge de %s, que é o que vale. Apague este arquivo, a coordenação, antes de fechar o plano."
+                % (rel, MANIFEST_NAME))
+    return "%s: nome antigo; o fallback sai quando nenhum .sessions/*/ tiver %s" % (rel, LEGACY_MANIFEST_NAME)
+
+
+def compared_legacy(root, plan_id):
+    """[(caminho relativo, diverge)] do nome antigo deste plano. Outro plano não entra."""
+    folder = folder_sessions(root, plan_id)
+    old = os.path.join(folder, LEGACY_MANIFEST_NAME)
+    if not os.path.isfile(old):
+        return []
+    new = os.path.join(folder, MANIFEST_NAME)
+    diverges = os.path.isfile(new) and _json_value(old) != _json_value(new)
+    return [(os.path.relpath(old, root), diverges)]
+
+
+def _json_value(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def legacy_manifests(root, plan_id):
+    """Caminho do nome antigo deste plano, se ainda estiver no disco."""
+    return [rel for rel, _diverges in compared_legacy(root, plan_id)]
+
+
+class ManifestError(Exception):
+    """Uma linha: o JSON do manifesto não é um objeto e nada foi sobrescrito."""
+
+
+def write_json(path, data):
+    """Grava com o lock exclusivo e troca atômica (arquivo temporário e rename)."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    lock_path = path + ".lock"
+    with open(lock_path, "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            tmp = "%s.%d.tmp" % (path, os.getpid())
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+            os.replace(tmp, path)
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+def load_object(path):
+    """O objeto JSON do arquivo. JSON inválido levanta uma linha e não grava nada."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = f.read()
+    except OSError as exc:
+        raise ManifestError("%s: JSON inválido" % path) from exc
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise ManifestError("%s: JSON inválido" % path) from exc
+    if not isinstance(data, dict):
+        raise ManifestError("%s: JSON inválido" % path)
+    return data
+
+
+def load_manifest(root, plan_id, warn=None):
+    """Lê `execution.json`. Se só existir o nome antigo, avisa numa linha e grava o nome novo.
+
+    O arquivo antigo permanece. JSON inválido falha numa linha e não sobrescreve. A gravação do nome novo
+    usa o mesmo lock e o rename atômico de `write_json`.
+    """
+    path = manifest_path(root, plan_id)
+    if os.path.isfile(path):
+        return load_object(path)
+    old = legacy_manifest_path(root, plan_id)
+    if not os.path.isfile(old):
+        return {}
+    data = load_object(old)
+    line = "aviso: lendo o nome antigo %s; o conteúdo foi gravado em %s" % (
+        os.path.relpath(old, root), MANIFEST_NAME)
+    if warn is not None:
+        warn(line)
+    else:
+        print(line, file=sys.stderr)
+    write_json(path, data)
+    return data
 
 
 def read_json(path):
@@ -120,7 +219,7 @@ def collect(plan, *, at=None, list_json=None, measurements=None, sessions=None, 
     pl = plan_md.load(plan)
     now = clock_now(at)
     overview = plan_state.state(pl)
-    man = read_json(manifest_path(pl.root, pl.id))
+    man = load_manifest(pl.root, pl.id)
     steps_m = man.get("steps") or {}
     mpath = measurements or _find(pl.root, ".measurements/measurements.jsonl")
     spath = sessions or sessions_map.map_file(pl.root)

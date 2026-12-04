@@ -9,16 +9,20 @@ não descrito no Desenho.
 
 **Rode `python3 -I .claude/skills/plan-runner/scripts/close_check.py PLN-NNN` antes da rodada.** Ele confere os itens 1, 2,
 4 e 6 por máquina (`ok` / `falta` / `n/a`) e lista os candidatos dos itens 3 e 5 como `manual` — o `R` decidido sem `D`
-nem link em `## Decisões`, o commit do `brza-studio` sem resumo —, que você lê e leva à rodada. Saída 1 com algum
-`falta`: o fechamento trava, e a resposta é dizer o que falta e onde. O que ele não sabe julgar, você julga: o script
-não decide se uma rodada é durável, só aponta onde olhar.
+nem link em `## Decisões`, o commit do `brza-studio` sem resumo —, que você lê e leva à rodada. Também acusa, numa
+linha, o `.sessions/pln-nnn/execucao.json` deste plano, se ainda existir. O de outro plano não trava este fechamento.
+Se o nome antigo diverge do novo, a linha manda a coordenação apagar o antigo antes de fechar. Esse nome é o fallback
+temporário de `execution.json`: a leitura avisa e grava o nome novo. O fallback sai quando nenhum plano ainda o tiver. Saída 1 com algum `falta` ou com nome antigo: o fechamento trava, e
+a resposta é dizer o que falta e onde. O que ele não sabe julgar, você julga: o script não decide se uma rodada é
+durável, só aponta onde olhar.
 
 Uma rodada só, com os itens do `## Fechamento` do molde, mais o resumo (item 5) e o fecho da Janela (item 6). **Qualquer
 um que falte trava o fechamento**, e a resposta é dizer o que falta e onde:
 
 1. **Todo passo `[x]` com evidência, ou `[-]` com motivo.** Passo marcado sem evidência não fecha.
-2. **Todo achado com destino que existe.** `a definir` trava. A issue, a decisão, o plano novo — cada um escrito, e não
-   apenas nomeado.
+2. **Todo achado com destino que existe, gravidade conhecida e bloqueante verificado.** `a definir` trava. Severidade
+   ausente ou desconhecida trava numa linha e não vira Baixa. Achado bloqueante em `open` ou `fixed`, ou sem estado,
+   trava até `verified`. A issue, a decisão, o plano novo — cada um escrito, e não apenas nomeado.
 3. **O durável saiu para a casa dona** e está em `## Decisões` e `## Documentação`, com o link. Leia o plano procurando
    o que precisa sobreviver a ele:
    - rodada que decide algo além do plano → a nota de `work/decisions/`, `done`, com "decidido em `PLN-NNN/R2.1`" e o

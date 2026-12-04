@@ -6,7 +6,7 @@ Uso:
 
 | item | como confere                                                                     | resultado          |
 | 1    | passo `[x]` com evidência ou `[-]` com motivo (pelo `plan_state`)                | ok / falta         |
-| 2    | cada `### A<n>` dos `REV` de `## Revisões` tem `→ destino` ≠ `a definir` que existe | ok / falta         |
+| 2    | cada `### A<n>` tem gravidade conhecida, destino que existe e bloqueante verificado | ok / falta         |
 | 3    | os `R` decididos sem `D` nem link em `## Decisões`: candidatos, não veredito      | manual, com a lista |
 | 4    | o `status` de cada nota de `## Decisões` é `done`                                | ok / falta         |
 | 5    | o resumo no commit ou PR: sem commit do `brza-studio` na evidência, não se aplica | manual / n/a       |
@@ -24,10 +24,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import plan_md  # noqa: E402
+import plan_panel  # noqa: E402
 import plan_state  # noqa: E402
+import review_record  # noqa: E402
 
 RE_LINK = re.compile(r"\[([^\]]*)\]\(([^)\s]+)\)")
-RE_TARGET = re.compile(r"→\s*(.+?)\s*$")
 RE_CLOSE_WINDOW = re.compile(r"\bmeta\b.*(cumpri|atingi|alcan[cç]ad)|(cumpri|atingi|alcan[cç]ad).*\bmeta\b", re.I)
 
 
@@ -92,45 +93,33 @@ def item1(pl, overview):
 
 
 def item2(pl):
-    sec = pl.section(r"^Revisões\b")
-    if not sec:
-        return ("ok", ["sem `## Revisões`: nenhum achado"])
-    missing_ids, seen = [], 0
-    for ln in sec.body_text:
-        for link_label, link_target in RE_LINK.findall(ln):
-            if not re.match(r"REV-\d+", link_label):
+    reviews = review_record.linked_reviews(pl, read_note)
+    if not pl.section(r"^Revisões\b"):
+        return ("ok", ["sem `## Revisões`: nenhum achado"], [])
+    missing_ids, seen, findings = [], 0, []
+    for rev in reviews:
+        if rev["missing"]:
+            missing_ids.append("%s: a nota %s não existe" % (rev["id"], rev["path"]))
+            continue
+        if not rev["findings"] and not rev.get("empty_mark"):
+            missing_ids.append("%s: parecer sem achados e sem a marca" % rev["id"])
+            continue
+        for finding in rev["findings"]:
+            seen += 1
+            findings.append(finding)
+            exists = review_record.issue_on_disk(pl.root, finding, read_note)
+            missing_ids.extend(review_record.finding_problems(finding, exists))
+            target_path = finding["destination"]
+            if not target_path or re.fullmatch(r"a definir\.?", target_path.strip(), re.I):
+                missing_ids.append("%s: sem destino (`a definir`)" % finding["id"])
                 continue
-            link_target = link_target.split("#")[0]
-            path = os.path.normpath(os.path.join(pl.dir, link_target))
-            txt = read_note(pl.root, path)
-            if txt is None:
-                missing_ids.append("%s: a nota %s não existe" % (link_label.split(":")[0], link_target))
-                continue
-            lines = txt.split("\n")
-            for i, l in enumerate(lines):
-                m = re.match(r"^#{2,4}\s+(A\d+)\b", l)
-                if not m:
-                    continue
-                seen += 1
-                target_path = None
-                mh = re.search(r"→\s*(.+?)\s*$", l)
-                if mh:
-                    target_path = mh.group(1)
-                for l2 in ([] if target_path else lines[i + 1:i + 6]):
-                    mm = RE_TARGET.search(l2) if l2.lstrip().startswith(">") else None
-                    if mm:
-                        target_path = mm.group(1)
-                        break
-                    if re.match(r"^#{1,4}\s", l2):
-                        break
-                tag = "%s/%s" % (link_label.split(":")[0], m.group(1))
-                if not target_path or re.fullmatch(r"a definir\.?", target_path.strip(), re.I):
-                    missing_ids.append("%s: sem destino (`a definir`)" % tag)
-                    continue
-                msg = _target_exists(pl, path, target_path)
-                if msg:
-                    missing_ids.append("%s: %s" % (tag, msg))
-    return ("falta", missing_ids) if missing_ids else ("ok", ["%d achado(s) com destino" % seen])
+            note_path = os.path.normpath(os.path.join(pl.dir, rev["path"]))
+            msg = _target_exists(pl, note_path, target_path)
+            if msg:
+                missing_ids.append("%s: %s" % (finding["id"], msg))
+    if missing_ids:
+        return ("falta", missing_ids, findings)
+    return ("ok", ["%d achado(s) com destino" % seen], findings)
 
 
 def _target_exists(pl, note_path, target_path):
@@ -223,10 +212,23 @@ ITEM_LIST = [
 
 def check(plan):
     pl = plan_md.load(plan)
+    pairs = plan_panel.compared_legacy(pl.root, pl.id)
     overview = plan_state.state(pl)
-    res = {1: item1(pl, overview), 2: item2(pl), 3: item3(pl), 4: item4(pl), 5: item5(pl), 6: item6(pl)}
+    item2_result = item2(pl)
+    manifest_errors = [p["msg"] for p in overview["problems"] if p["code"] == "manifest-invalid"]
+    try:
+        review_record.mirror(pl, item2_result[2])
+    except plan_panel.ManifestError as exc:
+        line = str(exc).split("\n", 1)[0]
+        if line not in manifest_errors:
+            manifest_errors.append(line)
+    res = {1: item1(pl, overview), 2: item2_result, 3: item3(pl), 4: item4(pl), 5: item5(pl), 6: item6(pl)}
     item_list = [{"item": n, "title": t, "result": res[n][0], "detail": res[n][1]} for n, t in ITEM_LIST]
-    return {"plan": pl.id, "items": item_list, "clean": not any(i["result"] == "falta" for i in item_list)}
+    legacy = [rel for rel, _diverges in pairs]
+    legacy_lines = [plan_panel.legacy_line(rel, diverges) for rel, diverges in pairs]
+    clean = not any(i["result"] == "falta" for i in item_list) and not legacy and not manifest_errors
+    return {"plan": pl.id, "items": item_list, "legacy_manifests": legacy, "legacy_lines": legacy_lines,
+            "manifest_errors": manifest_errors, "clean": clean}
 
 
 def screen(r):
@@ -235,6 +237,10 @@ def screen(r):
         ls.append("%d. %-6s %s" % (i["item"], i["result"], i["title"]))
         for d in i["detail"]:
             ls.append("     - %s" % d)
+    for line in r.get("legacy_lines") or [plan_panel.legacy_line(rel) for rel in r.get("legacy_manifests") or []]:
+        ls.append(line)
+    for line in r.get("manifest_errors") or []:
+        ls.append(line)
     ls.append("fechamento: %s" % ("pode seguir" if r["clean"] else "trava, algum item falta"))
     return "\n".join(ls)
 

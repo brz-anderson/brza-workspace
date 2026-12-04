@@ -1,0 +1,5 @@
+{
+  "plan": "PLN-900",
+  "steps": {"P1": {"state": "aberto", "session": "pln900-p1"}},
+  "mark": "legacy"
+}

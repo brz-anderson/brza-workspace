@@ -62,7 +62,12 @@ perguntas", "Quem pergunta e grava é a sessão principal"); esta skill não a r
 
 **Convenção dos comandos:** da raiz do worktree, `python3 -I .claude/skills/plan-runner/scripts/<script>.py`; `$S` é só
 abreviação nesta skill, e o comando se escreve por extenso (no zsh, a variável com espaço não se divide e falha). O plano se resolve pelo `PLN-NNN` (`plans/PLN-NNN-*/PLN-NNN-plan.md`, junto do `-interview` e dos `-design` quando
-dividido) ou pelo caminho. O estado da execução é `.sessions/pln-nnn/execucao.json`, fora do git; a identidade das
+dividido) ou pelo caminho. O estado da execução é `.sessions/pln-nnn/execution.json`, fora do git. O nome antigo
+`execucao.json` ainda é lido, e só enquanto existir: se apenas ele estiver na pasta do plano, a leitura avisa numa
+linha e grava `execution.json`, sem apagar o antigo. O fechamento de um plano acusa só o
+`.sessions/pln-nnn/execucao.json` desse plano: o arquivo de outro plano não trava este. Se os dois nomes existem e
+divergem, a linha diz para a coordenação apagar o antigo antes de fechar. O fallback de leitura sai quando nenhum
+plano ainda tiver o nome antigo. A identidade das
 sessões (Dispatch, Run, id do provedor) é a do `.sessions/sessions.jsonl` da raiz comum, que o `brza sessions` mantém.
 O código de sessão, medição e visual é o de `.claude/scripts/skillkit/`, o mesmo da `meeting-runner`.
 
@@ -208,9 +213,16 @@ o `executor.py open` só roda depois do pedido daquele passo.
 **O laço de revisão tem no máximo 3 rodadas**; depois, escala para Anderson. Rodada extra só com a frase dele na
 Entrevista. O gate automático corre em todo passo; o revisor modelo só entra com gatilho de risco (segurança,
 contrato, migração, diff grande) ou no fim da fase. A re-revisão é sessão nova, sem `--resume`. A gravidade é
-Alta, Média ou Baixa, com o campo bloqueante; parecer antigo com `importante` ou `sugestão` se lê pelo mapa, e não
-se reescreve. Revisor automático é dado isolado na triagem, nunca veredito, e não gasta rodada. Sem tokens no
-runtime, o registro grava `tokens: null`. A memória do revisor permanece em `.claude/agent-memory/`.
+Alta, Média ou Baixa, com o campo bloqueante. A isenção de `importante` e `sugestão` vale só para os arquivos
+`REV-026-pln-021-p1-a-p7.md` e `REV-027-pln-021-p11.md`. O rótulo do link e um prefixo não isentam. Fora deles,
+Alta e Média sem o campo recusam o fechamento, `importante` com `bloqueante: sim` bloqueia, e Alta ou Média com
+`bloqueante: não` e sem estado também recusam. Baixa com `bloqueante: sim` não bloqueia e é acusada numa linha.
+Gravidade ausente ou desconhecida recusa o fechamento e não vira Baixa. O estado do achado fica no parecer e é
+espelhado em `execution.json`; bloqueante em `open` ou `fixed` não fecha. A entrada `accepted_risk` grava
+`deferred`. Bloqueante em `deferred` ou `false` não fecha nesta entrega: o texto do parecer não prova o aceite, e
+a linha aponta o verbo da entrega 2. Revisor automático é dado
+isolado na triagem, nunca veredito, e não gasta rodada. Sem tokens no runtime, o registro grava `tokens: null`, e
+esse null não trava. A memória do revisor permanece em `.claude/agent-memory/`.
 
 **A narração e o painel saem dos scripts, não da memória.** A linha de chegada, a tabela de abertura e a linha
 `::orca-visual` do painel são o que os scripts imprimem, coladas como estão; a hora sai de `date '+%H:%M:%S'`.

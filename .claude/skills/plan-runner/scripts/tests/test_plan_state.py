@@ -57,7 +57,8 @@ class RealPlans(Base):
         errors = [(p["code"], p["where"]) for p in overview["problems"] if p["level"] == "erro"]
         self.assertIn(("checked-without-evidence", "P7"), errors)
         self.assertIn(("hours-mismatch", "frontmatter:executed_h"), errors)
-        self.assertEqual(len(errors), 2)
+        self.assertIn(("review-empty", "REV-023"), errors)
+        self.assertEqual(len(errors), 3)
         self.assertIsNone(overview["next"])
         self.assertFalse(overview["hours"]["matches"])
         self.assertEqual(overview["hours"]["frontmatter"]["executed_h"], 9.516)
@@ -83,6 +84,28 @@ class Codes(Base):
     def test_clean(self):
         overview = self.state(plan(step("P1", estimate="5") , ROUND1), design=DESIGN)
         self.assertEqual(overview["problems"], [])
+
+    def test_legacy_manifest_of_another_plan_does_not_block(self):
+        root, path = self.build(plan(step("P1", estimate="5"), ROUND1), design=DESIGN)
+        folder = os.path.join(root, ".sessions", "outro")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "execucao.json"), "w", encoding="utf-8") as f:
+            f.write('{"plan": "PLN-900"}\n')
+        overview = plan_state.state(path)
+        self.assertNotIn("legacy-manifest", code_list(overview))
+        self.assertEqual(self.cli(path)[0], 0)
+
+    def test_legacy_manifest_of_this_plan_is_an_error(self):
+        root, path = self.build(plan(step("P1", estimate="5"), ROUND1), design=DESIGN)
+        folder = os.path.join(root, ".sessions", "pln-900")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "execucao.json"), "w", encoding="utf-8") as f:
+            f.write('{"plan": "PLN-900"}\n')
+        overview = plan_state.state(path)
+        hits = [p for p in overview["problems"] if p["code"] == "legacy-manifest"]
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["level"], "erro")
+        self.assertEqual(self.cli(path)[0], 1)
 
     def test_checked_without_evidence_without_evidence(self):
         overview = self.state(plan(step(checks="- [x] **1. A**", exe="1 h", estimate="5"), ROUND1, rest="0", exe="1"), design=DESIGN)

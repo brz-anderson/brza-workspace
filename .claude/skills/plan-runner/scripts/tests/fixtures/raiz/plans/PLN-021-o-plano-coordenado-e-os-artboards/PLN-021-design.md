@@ -240,7 +240,9 @@ python3 -I -m unittest discover -s ".claude/scripts/tests"
 
    **Convenção:** da raiz do worktree, `python3 -I .claude/skills/plan-runner/scripts/<script>.py` (`$S`). O plano é
    resolvido pelo `PLN-NNN` (`plans/PLN-NNN-*/PLN-NNN-plan.md`) ou pelo caminho, e o manifesto de execução é
-   `.sessions/pln-nnn/execucao.json`, na raiz do worktree, fora do git (F23).
+   `.sessions/pln-nnn/execution.json`, na raiz do worktree, fora do git (F23). O nome antigo `execucao.json` só é lido
+   enquanto existir: a leitura avisa numa linha, grava o nome novo e o checador acusa o antigo até não restar nenhum
+   em `.sessions/*/`.
 5. **Passos 0 a 2** (situar, isso é plano?, uma sessão ou várias): mantidos como estão (`SKILL.md:32-88`).
 6. **Quem grava, o nome, a pasta e os IDs:** mantidos (`SKILL.md:90-139`). Acrescenta: "a coordenação é a única que grava
    o plano; o executor grava o código e o worklog dele, e a evidência chega ao plano pelo `executor.py evidence`".
@@ -276,7 +278,7 @@ e os números, e o texto integral vai por caminho:
 - **Origem:** R1.3(a).
 - **Contexto:** abrir, enviar, esperar, ler a evidência e fechar, sem comando digitado por Anderson (Cobertura, linha 1).
 
-#### Como fica — o manifesto `.sessions/pln-021/execucao.json`
+#### Como fica — o manifesto `.sessions/pln-021/execution.json`
 
 ```json
 {

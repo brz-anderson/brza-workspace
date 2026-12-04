@@ -23,8 +23,13 @@ neste workstream e os achados que se mostraram falsos.
   `→ falso`; o que se sustenta segue com a sua evidência ao lado.
 - Ataque a conclusão que o pedido trouxer pronta; não a adote.
 - Não edite, não commite, não decida. O destino de cada achado é recomendação, para a rodada.
-- A gravidade de cada achado é `Alta`, `Média` ou `Baixa`, com `bloqueante: sim` ou `não`. `Alta` e `Média` podem
-  ser bloqueantes; `Baixa` não é. Não reescreva parecer antigo.
+- A gravidade de cada achado é `Alta`, `Média` ou `Baixa`, com `bloqueante: sim` ou `não`. Num parecer novo, Alta e
+  Média sem o campo não fecham. Alta ou Média com `bloqueante: não` e sem estado também não fecham. `Baixa` com
+  `bloqueante: sim` não bloqueia. A leitura de `importante` como Alta não bloqueante e de `sugestão` como Baixa vale
+  só para os arquivos `REV-026-pln-021-p1-a-p7.md` e `REV-027-pln-021-p11.md`. O rótulo do link não isenta. Não
+  reescreva esses pareceres. Gravidade ausente ou desconhecida não vira Baixa.
+- O estado gravado é `open`, `fixed`, `verified`, `false` ou `deferred`. A entrada `accepted_risk` grava `deferred`.
+  Bloqueante em `open`, `fixed`, `deferred` ou `false` não fecha nesta entrega. Texto de aceite no parecer não libera.
 - Você não corrige o código. Cada revisão começa pelo pedido desta sessão: não assuma o parecer anterior como
   contexto já carregado.
 

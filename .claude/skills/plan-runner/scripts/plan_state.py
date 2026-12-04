@@ -13,7 +13,8 @@ Uso:
 
 Códigos de problema (`level` `erro`, salvo o marcado): checked-without-evidence, checked-without-executed,
 hours-mismatch, step-without-design, step-cites-unknown-design, design-without-origin, origin-unknown-round,
-deviation-not-cited (aviso), duplicate-id, hours-unreadable (aviso).
+deviation-not-cited (aviso), duplicate-id, hours-unreadable (aviso), legacy-manifest,
+finding-severity, finding-state, finding-blocking.
 
 Saída: 0 limpo, 1 com problema, 2 uso ou plano que não existe.
 
@@ -93,6 +94,11 @@ def next_step(plan):
         if all(d in closed_states for d in p.depends):
             return p
     return pending[0] if pending else None
+
+
+def _read_note(root, path):
+    import close_check
+    return close_check.read_note(root, path)
 
 
 def problems(plan):
@@ -177,6 +183,32 @@ def problems(plan):
             elif abs(v - total[k]) > TOL:
                 add("hours-mismatch", "frontmatter:" + k,
                     "%s no frontmatter é %s e a soma dos passos dá %s" % (k, plan_md.format_hours(v), plan_md.format_hours(total[k])))
+    import plan_panel
+    import review_record
+    for rel, diverges in plan_panel.compared_legacy(plan.root, plan.id):
+        add("legacy-manifest", rel, plan_panel.legacy_line(rel, diverges))
+    for rev in review_record.linked_reviews(plan, _read_note):
+        if rev["missing"]:
+            continue
+        if not rev["findings"] and not rev.get("empty_mark"):
+            add("review-empty", rev["id"], "%s: parecer sem achados e sem a marca" % rev["id"])
+            continue
+        for finding in rev["findings"]:
+            exists = review_record.issue_on_disk(plan.root, finding, _read_note)
+            for msg in review_record.finding_problems(finding, exists):
+                if msg.startswith("%s: severidade" % finding["id"]):
+                    code = "finding-severity"
+                elif "estado desconhecido" in msg:
+                    code = "finding-state"
+                elif "não fecha nesta entrega" in msg:
+                    code = "finding-release"
+                elif msg.startswith("%s: Baixa com" % finding["id"]):
+                    code = "finding-low"
+                elif "bloqueante ausente" in msg:
+                    code = "finding-blocking-field"
+                else:
+                    code = "finding-blocking"
+                add(code, finding["id"], msg)
     return output
 
 
@@ -186,6 +218,16 @@ def state(plan, root=None):
     total, found = sums(pl)
     fm = {k: _fm_num(pl, k) for k in ("estimate_h", "executed_h", "remaining_h")}
     probs = problems(pl)
+    import plan_panel
+    import review_record
+    findings = []
+    for rev in review_record.linked_reviews(pl, _read_note):
+        findings.extend(rev["findings"])
+    try:
+        review_record.mirror(pl, findings)
+    except plan_panel.ManifestError as exc:
+        probs.append({"code": "manifest-invalid", "where": "execution.json", "msg": str(exc).split("\n", 1)[0],
+                      "level": "erro", "line": None})
     check = not any(p["code"] == "hours-mismatch" for p in probs)
     following = next_step(pl)
     return {
@@ -204,6 +246,7 @@ def state(plan, root=None):
         "hours": {"frontmatter": {k: (None if v == "?" else v) for k, v in fm.items()}, "summed": total,
                   "matches": check},
         "ids": pl.ids(),
+        "findings": [review_record.public(f) for f in findings],
         "problems": [{"code": p["code"], "where": p["where"], "msg": p["msg"], "level": p["level"],
                        "line": p["line"]} for p in probs],
     }

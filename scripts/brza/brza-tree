@@ -147,12 +147,11 @@ def link_memory(path: Path, branch: str) -> Path | None:
     except runtime.Refused as e:
         print(f'aviso:    sem a memória do workstream em {path}: {e}')
         return None
-    try:
-        runtime.set_auto_memory(path, tree.resolve() / 'memory')
-    except runtime.BrzaError as e:
-        print(f'aviso:    sem a memória do workstream em {path}: {e}')
+    linked = runtime.link_workstream_memory(path, tree, agents=False)
+    if linked.memory_warning:
+        print(linked.memory_warning)
         return None
-    print(f'memória:  {tree.resolve() / "memory"}  (autoMemoryDirectory em {path / ".claude" / "settings.local.json"})')
+    print(linked.memory_line)
     return tree
 
 
@@ -162,25 +161,12 @@ def link_agent_memory(path: Path, workstream_tree: Path):
     destino é criado se faltar. Diretório real no lugar do link não se substitui: aviso e segue. O link fica sem
     commit, e o .gitignore do brza-studio precisa da linha `/.claude/agent-memory`. Roda depois do link_memory, só
     quando o workstream do plano foi achado."""
-    target = workstream_tree.resolve() / '.claude' / 'agent-memory'
-    link = path / '.claude' / 'agent-memory'
-    if link.is_symlink():
-        if link.resolve() == target:
-            return
-        print(f'aviso:    {link} já é um link para {os.path.realpath(link)}, e não para {target}; não o troquei')
+    linked = runtime.link_workstream_memory(path, workstream_tree, session=False)
+    if linked.agent_warning:
+        print(linked.agent_warning)
         return
-    if link.exists():
-        print(f'aviso:    {link} já existe e não é um link; não o substituí, e a memória dos agentes fica aí, '
-              f'fora do workstream ({target})')
-        return
-    try:
-        target.mkdir(parents=True, exist_ok=True)
-        link.parent.mkdir(parents=True, exist_ok=True)
-        link.symlink_to(target)
-    except OSError as e:
-        print(f'aviso:    sem o link da memória dos agentes em {link}: {e}')
-        return
-    print(f'agentes:  {link} -> {target}')
+    if linked.agent_line:
+        print(linked.agent_line)
 
 
 def remove(name: str, force: bool, empty: bool) -> int:

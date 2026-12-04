@@ -216,6 +216,13 @@ O `brza-studio` é outro repositório, com branch `master` e a norma dele: o pla
 `priority`, `tags`) e nome de pasta são identificador: inglês, `snake_case`, **sem acento**. Os campos de prosa —
 `blocks`, `trigger`, `owner` — ficam em português, porque são frase, não símbolo.
 
+**Valor gravado em inglês, rótulo exibido em português.** Todo valor de vocabulário fechado gravado por script ou
+skill segue a regra do identificador: inglês, `snake_case`, sem acento — por exemplo `severity: high`,
+`severity: low` e o veredito `changes_requested`. O texto que volta ao usuário, em mensagem, parecer ou painel, usa o
+rótulo em português (Alta, Baixa, Requer alterações). O mapa de valor para rótulo mora num lugar só, no schema da
+skill dona do vocabulário, e o checador e as mensagens leem o rótulo dali, nunca escrito à mão. O validador recusa
+qualquer valor fora da lista fechada do schema.
+
 | Propriedade | O que guarda |
 | :---------- | :----------- |
 | `type` | **Ausente**, quer dizer o gênero da pasta. Escrito só quando refina o caminho em `issues/`: `unknown` (investigação) ou `migration` (`MIG-NNN`, conduzida pela skill `migration-runner`) |
